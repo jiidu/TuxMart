@@ -1,0 +1,66 @@
+# Kassalle!
+
+A 3D shopping cart racing party game for one or two players, played in the browser. Grab
+everything on the list, shove your rivals out of the way and get to the checkout first.
+
+The game is an original work inspired by the supermarket racing games of the late 1990s. Its
+name, characters, stores, graphics, music and code are its own, and no material from any other
+game is used. All models, textures, sounds and music are generated in code.
+
+## Running
+
+```sh
+npm install
+npm run dev      # development server
+npm run build    # production build in dist/
+npm run preview  # serves the production build
+```
+
+## Game modes
+
+| Mode           | Goal                                                                        |
+| -------------- | --------------------------------------------------------------------------- |
+| Ostoskisa      | Fetch the listed products on foot, throw them in your cart, check out first |
+| Tarjousryntäys | One offer at a time; the faster you grab it, the more points it is worth    |
+| Aikakoe        | A solo time trial with a fixed list, medals and a saved record              |
+| Kärrycup       | A list race in every store, with points added up                            |
+
+## Controls
+
+| Action             | Player 1 | Player 2            | Gamepad        |
+| ------------------ | -------- | ------------------- | -------------- |
+| Drive              | WASD     | Arrow keys          | Stick/triggers |
+| Sprint and shove   | Space    | Enter / right Shift | A              |
+| Throw / power-up   | Q        | `.`                 | X              |
+| Leave or take cart | E        | `,`                 | B              |
+
+Esc pauses and M mutes. A lone player can use either set of keys.
+
+## Graphics settings
+
+- **Vuosi 1999** (default) – few pixels, flat polygons and dithered 16-bit colour
+- **Hieno** – full resolution with shadows
+- **Kevyt** – for computers without a proper graphics card
+
+Loudspeaker announcements are read aloud when the system has a Finnish voice; the text is always
+shown.
+
+## Structure
+
+- `src/data` – stores (as text floor plans), characters, products, power-ups and modes
+- `src/sim` – rules, physics, navigation and computer drivers; no rendering or browser APIs
+- `src/view` – Three.js models, effects and cameras; reads the simulation state
+- `src/ui` – menu, match overlay, minimap and dialogs
+- `src/audio`, `src/input` – synthesised sound, keyboard and gamepads
+
+To add a store, add an entry to `src/data/stores.js`. The unit tests check that every product and
+checkout can be reached and that computer drivers can finish the race.
+
+## Testing
+
+```sh
+npm test          # simulation tests
+npm run test:e2e  # browser tests, needs `npx playwright install chromium` once
+```
+
+`?demo` in the address lets the computer play for you, and `?demo&speed=8` does it faster.

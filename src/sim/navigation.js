@@ -1,0 +1,51 @@
+import { CART_RADIUS } from './constants.js';
+
+const LOOK_AHEAD_TILES = 7;
+
+/** Returns the target group (a list of tiles) that is closest on foot, or null. */
+export function nearestTargets(floor, position, targetGroups) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const targets of targetGroups) {
+    const distance = floor.walkingDistance(position.x, position.z, targets);
+    if (distance >= bestDistance) continue;
+    best = targets;
+    bestDistance = distance;
+  }
+  return best;
+}
+
+/** The farthest point on the shortest route that can be reached in a straight line. */
+export function nextWaypoint(floor, position, targets) {
+  const distances = floor.distancesTo(targets);
+  let { column, row } = floor.toTile(position.x, position.z);
+  let waypoint = floor.centre(column, row);
+  for (let step = 0; step < LOOK_AHEAD_TILES; step += 1) {
+    const next = downhillNeighbour(floor, distances, column, row);
+    if (!next) break;
+    const point = floor.centre(next.column, next.row);
+    // The first tile is always accepted: a cart hugging a shelf has no clear line anywhere.
+    if (step > 0 && !floor.isPathClear(position, point, CART_RADIUS)) break;
+    ({ column, row } = next);
+    waypoint = point;
+  }
+  return waypoint;
+}
+
+function downhillNeighbour(floor, distances, column, row) {
+  const here = distances[row * floor.columns + column];
+  for (const [dx, dz] of floor.openSides(column, row)) {
+    const next = { column: column + dx, row: row + dz };
+    if (distances[next.row * floor.columns + next.column] < here) return next;
+  }
+  return null;
+}
+
+export function headingTowards(from, to) {
+  return Math.atan2(-(to.x - from.x), -(to.z - from.z));
+}
+
+/** Signed shortest turn between two headings, from -PI to PI. */
+export function turnBetween(from, to) {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}

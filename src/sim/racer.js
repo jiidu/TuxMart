@@ -1,0 +1,142 @@
+import { CHARACTER_BY_ID } from '../data/characters.js';
+import { CART_RADIUS, ESPRESSO, SPRINT, WALKER_RADIUS } from './constants.js';
+import { clamp } from './floor.js';
+
+export const NO_INPUT = Object.freeze({
+  throttle: 0,
+  steer: 0,
+  sprint: false,
+  usePowerup: false,
+  toggleCart: false,
+});
+
+const COAST_DECELERATION = 6;
+const OVERSPEED_DECELERATION = 14;
+const REVERSE_SPEED_SHARE = 0.4;
+const STUN_FRICTION = 2.5;
+// How quickly sideways sliding dies out; low values make the cart drift.
+const GRIP = { floor: 7, ice: 0.9 };
+const ICE_CONTROL = 0.55;
+// Walking without a cart is quicker, which is the reward for leaving it behind.
+const ON_FOOT = { speed: 1.2, acceleration: 1.7, turning: 1.3 };
+
+export function createRacer({ id, characterId, isHuman, pace = 1, start }) {
+  const { speed, acceleration, handling, weight } = CHARACTER_BY_ID[characterId].stats;
+  return {
+    id,
+    characterId,
+    isHuman,
+    name: CHARACTER_BY_ID[characterId].name,
+    topSpeed: (5.9 + 0.3 * speed) * pace,
+    acceleration: 10 + 1.8 * acceleration,
+    turnRate: 2.4 + 0.16 * handling,
+    mass: 0.8 + 0.14 * weight,
+    x: start.x,
+    z: start.z,
+    vx: 0,
+    vz: 0,
+    // Heading 0 looks towards the top of the floor plan (negative z); positive turns left.
+    heading: 0,
+    stamina: 1,
+    sprinting: false,
+    espressoTimer: 0,
+    grabberTimer: 0,
+    stunTimer: 0,
+    immuneTimer: 0,
+    powerup: null,
+    parkedCart: null,
+    carrying: null,
+    list: [],
+    score: 0,
+    finishTime: null,
+  };
+}
+
+export function forwardOf(heading) {
+  return { x: -Math.sin(heading), z: -Math.cos(heading) };
+}
+
+export function radiusOf(racer) {
+  return racer.parkedCart ? WALKER_RADIUS : CART_RADIUS;
+}
+
+export function speedOf(body) {
+  return Math.hypot(body.vx, body.vz);
+}
+
+/** Advances one racer by one step. Returns the speed of a possible wall hit. */
+export function stepRacer(racer, input, floor, dt) {
+  tickTimers(racer, dt);
+  if (racer.stunTimer > 0) {
+    racer.sprinting = false;
+    slowDown(racer, STUN_FRICTION, dt);
+  } else {
+    drive(racer, input, floor, dt);
+  }
+  return moveBody(racer, radiusOf(racer), floor, dt);
+}
+
+export function moveBody(body, radius, floor, dt) {
+  const belt = floor.beltVelocityAt(body.x, body.z);
+  body.x += (body.vx + belt.x) * dt;
+  body.z += (body.vz + belt.z) * dt;
+  return floor.resolveCollision(body, radius);
+}
+
+export function slowDown(body, friction, dt) {
+  const keep = Math.exp(-friction * dt);
+  body.vx *= keep;
+  body.vz *= keep;
+}
+
+function tickTimers(racer, dt) {
+  for (const timer of ['espressoTimer', 'grabberTimer', 'stunTimer', 'immuneTimer']) {
+    racer[timer] = Math.max(0, racer[timer] - dt);
+  }
+}
+
+function drive(racer, input, floor, dt) {
+  const onIce = floor.symbolAt(racer.x, racer.z) === '~';
+  const control = onIce ? ICE_CONTROL : 1;
+  const stance = racer.parkedCart ? ON_FOOT : { speed: 1, acceleration: 1, turning: 1 };
+
+  updateSprint(racer, input, dt);
+  racer.heading += input.steer * racer.turnRate * stance.turning * dt;
+
+  const forward = forwardOf(racer.heading);
+  let forwardSpeed = racer.vx * forward.x + racer.vz * forward.z;
+  let sidewaysSpeed = racer.vx * -forward.z + racer.vz * forward.x;
+
+  const topSpeed = racer.topSpeed * stance.speed * boostFactor(racer);
+  const push = racer.acceleration * stance.acceleration * control * dt;
+  if (forwardSpeed > topSpeed) {
+    forwardSpeed = Math.max(topSpeed, forwardSpeed - OVERSPEED_DECELERATION * dt);
+  } else if (input.throttle !== 0) {
+    forwardSpeed = clamp(
+      forwardSpeed + input.throttle * push,
+      -topSpeed * REVERSE_SPEED_SHARE,
+      topSpeed,
+    );
+  } else {
+    const coast = COAST_DECELERATION * control * dt;
+    forwardSpeed = Math.sign(forwardSpeed) * Math.max(0, Math.abs(forwardSpeed) - coast);
+  }
+  sidewaysSpeed *= Math.exp(-(onIce ? GRIP.ice : GRIP.floor) * dt);
+
+  racer.vx = forward.x * forwardSpeed - forward.z * sidewaysSpeed;
+  racer.vz = forward.z * forwardSpeed + forward.x * sidewaysSpeed;
+}
+
+function updateSprint(racer, input, dt) {
+  const wantsSprint = input.sprint && input.throttle > 0;
+  // An empty meter has to recover a little before the next sprint can begin.
+  const minimumToStart = racer.sprinting ? 0 : 0.15;
+  racer.sprinting = wantsSprint && racer.stamina > minimumToStart;
+  const change = racer.sprinting ? -SPRINT.drainPerSecond : SPRINT.refillPerSecond;
+  racer.stamina = clamp(racer.stamina + change * dt, 0, 1);
+}
+
+function boostFactor(racer) {
+  if (racer.espressoTimer > 0) return ESPRESSO.speedFactor;
+  return racer.sprinting ? SPRINT.speedFactor : 1;
+}
