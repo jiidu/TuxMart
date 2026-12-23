@@ -1,0 +1,117 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const materials = new Map();
+
+/** Materials are shared by colour, so that thousands of parts stay cheap to draw. */
+export function paint(color, options = {}) {
+  const key = `${color}-${JSON.stringify(options)}`;
+  if (!materials.has(key)) {
+    materials.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.65, ...options }));
+  }
+  return materials.get(key);
+}
+
+export function glow(color, intensity = 1.4) {
+  return paint(color, { emissive: color, emissiveIntensity: intensity });
+}
+
+function mesh(geometry, material, [x, y, z]) {
+  const result = new THREE.Mesh(geometry, material);
+  result.position.set(x, y, z);
+  result.castShadow = true;
+  result.receiveShadow = true;
+  return result;
+}
+
+const asMaterial = (material) => (typeof material === 'number' ? paint(material) : material);
+
+export function box([width, height, depth], material, position = [0, 0, 0], radius = 0.03) {
+  const safeRadius = Math.min(radius, width / 2.1, height / 2.1, depth / 2.1);
+  const geometry = new RoundedBoxGeometry(width, height, depth, 2, safeRadius);
+  return mesh(geometry, asMaterial(material), position);
+}
+
+export function cylinder(top, bottom, height, material, position = [0, 0, 0], segments = 20) {
+  const geometry = new THREE.CylinderGeometry(top, bottom, height, segments);
+  return mesh(geometry, asMaterial(material), position);
+}
+
+export function ball(radius, material, position = [0, 0, 0], scale = [1, 1, 1]) {
+  const result = mesh(new THREE.SphereGeometry(radius, 20, 14), asMaterial(material), position);
+  result.scale.set(...scale);
+  return result;
+}
+
+export function ring(radius, tube, material, position = [0, 0, 0], arc = Math.PI * 2) {
+  const geometry = new THREE.TorusGeometry(radius, tube, 10, 28, arc);
+  return mesh(geometry, asMaterial(material), position);
+}
+
+export function group(...children) {
+  const result = new THREE.Group();
+  result.add(...children);
+  return result;
+}
+
+export function turned(object, [x, y, z]) {
+  object.rotation.set(x, y, z);
+  return object;
+}
+
+/** Bakes a static group into one mesh per material. */
+export function merged(source) {
+  source.updateMatrixWorld(true);
+  const geometriesByMaterial = new Map();
+  source.traverse((part) => {
+    if (!part.isMesh) return;
+    const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
+    geometry.applyMatrix4(part.matrixWorld);
+    const list = geometriesByMaterial.get(part.material) ?? [];
+    geometriesByMaterial.set(part.material, [...list, geometry]);
+  });
+  const result = new THREE.Group();
+  for (const [material, geometries] of geometriesByMaterial) {
+    result.add(mesh(mergeGeometries(geometries), material, [0, 0, 0]));
+  }
+  return result;
+}
+
+export function canvasTexture(width, height, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext('2d'), width, height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+export function sign(text, { width, height, background, color }) {
+  const pixelsPerMetre = 128;
+  const texture = canvasTexture(width * pixelsPerMetre, height * pixelsPerMetre, (pen, w, h) => {
+    pen.fillStyle = background;
+    pen.fillRect(0, 0, w, h);
+    pen.strokeStyle = color;
+    pen.lineWidth = h * 0.05;
+    pen.strokeRect(h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16);
+    pen.fillStyle = color;
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    let size = h * 0.56;
+    do {
+      pen.font = `900 ${size}px "Arial Narrow", Arial, sans-serif`;
+      size -= 2;
+    } while (pen.measureText(text).width > w * 0.84);
+    pen.fillText(text, w / 2, h * 0.53);
+  });
+  const material = new THREE.MeshStandardMaterial({
+    map: texture,
+    emissive: 0xffffff,
+    emissiveMap: texture,
+    emissiveIntensity: 0.35,
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+}

@@ -1,0 +1,224 @@
+import { PRODUCTS } from '../data/products.js';
+import { CONVEYOR_SPEED, SLIDE_SPEED, TILE_SIZE } from './constants.js';
+import { createRandom, shuffled } from './random.js';
+
+const SOLID_TILES = new Set(['#', 'S', 'C', 'R']);
+const SLIDE = 's';
+const CONVEYORS = { '<': [-1, 0], '>': [1, 0], '^': [0, -1], v: [0, 1] };
+export const NEIGHBOURS = [
+  [0, 1],
+  [1, 0],
+  [0, -1],
+  [-1, 0],
+];
+
+/** The static geometry of one store: what is where, what is solid, how to get around. */
+export class Floor {
+  constructor(store) {
+    this.store = store;
+    this.rows = store.plan.length;
+    this.columns = store.plan[0].length;
+    this.width = this.columns * TILE_SIZE;
+    this.depth = this.rows * TILE_SIZE;
+    this.distanceFields = new Map();
+    this.starts = ['1', '2', '3', '4'].map((symbol) => this.findTiles(symbol)[0]);
+    this.finishTiles = this.findTiles('X');
+    this.powerupTiles = this.findTiles('o');
+    this.displays = this.placeDisplays();
+  }
+
+  tileAt(column, row) {
+    return this.store.plan[row]?.[column] ?? '#';
+  }
+
+  isSolid(column, row) {
+    return SOLID_TILES.has(this.tileAt(column, row));
+  }
+
+  findTiles(symbol) {
+    const found = [];
+    this.forEachTile((tile, column, row) => {
+      if (tile === symbol) found.push({ column, row, ...this.centre(column, row) });
+    });
+    return found;
+  }
+
+  forEachTile(visit) {
+    for (let row = 0; row < this.rows; row += 1) {
+      for (let column = 0; column < this.columns; column += 1) {
+        visit(this.tileAt(column, row), column, row);
+      }
+    }
+  }
+
+  centre(column, row) {
+    return { x: (column + 0.5) * TILE_SIZE, z: (row + 0.5) * TILE_SIZE };
+  }
+
+  toTile(x, z) {
+    return { column: Math.floor(x / TILE_SIZE), row: Math.floor(z / TILE_SIZE) };
+  }
+
+  symbolAt(x, z) {
+    const { column, row } = this.toTile(x, z);
+    return this.tileAt(column, row);
+  }
+
+  /** How fast the floor itself moves things: conveyors, escalators and slides. */
+  beltVelocityAt(x, z) {
+    const symbol = this.symbolAt(x, z);
+    if (symbol === SLIDE) return { x: 0, z: SLIDE_SPEED };
+    const [dx, dz] = CONVEYORS[symbol] ?? [0, 0];
+    return { x: dx * CONVEYOR_SPEED, z: dz * CONVEYOR_SPEED };
+  }
+
+  /** The floor's height in metres. Storeys lie side by side, so there is only one per point. */
+  heightAt(x, z) {
+    const { column, row } = this.toTile(x, z);
+    const { ramps = [], platforms = [] } = this.store;
+    const ramp = ramps.find((area) => contains(area, column, row));
+    if (ramp) {
+      const [firstRow, lastRow] = ramp.rows;
+      const share = (z / TILE_SIZE - firstRow) / (lastRow + 1 - firstRow);
+      return ramp.north + (ramp.south - ramp.north) * share;
+    }
+    return platforms.find((area) => contains(area, column, row))?.height ?? 0;
+  }
+
+  /** Downhill direction multiplied by steepness; zero on level floor. */
+  slopeAt(x, z) {
+    const probe = 0.3;
+    const { column, row } = this.toTile(x, z);
+    const ramp = this.store.ramps?.find((area) => contains(area, column, row));
+    if (!ramp) return 0;
+    return (this.heightAt(x, z - probe) - this.heightAt(x, z + probe)) / (2 * probe);
+  }
+
+  /** Slides are too steep and slippery to climb. */
+  isClimbingSlide(column, row, rowStep) {
+    const isOnSlide = [row, row + rowStep].some((r) => this.tileAt(column, r) === SLIDE);
+    return isOnSlide && rowStep < 0;
+  }
+
+  openSides(column, row) {
+    return NEIGHBOURS.filter(([dx, dz]) => !this.isSolid(column + dx, row + dz));
+  }
+
+  /** Gives each product a fixed shelf, spreading the products as far apart as possible. */
+  placeDisplays() {
+    const random = createRandom(this.store.seed);
+    const candidates = shuffled(random, this.findTiles('S')).filter(
+      (tile) => this.openSides(tile.column, tile.row).length > 0,
+    );
+    const chosen = [];
+    return PRODUCTS.map((product) => {
+      const free = candidates.filter((tile) => !chosen.includes(tile));
+      const tile = chosen.length === 0 ? free[0] : farthestFrom(chosen, free);
+      chosen.push(tile);
+      const [dx, dz] = this.openSides(tile.column, tile.row)[0];
+      return {
+        productId: product.id,
+        // The middle of the shelf edge that faces the aisle.
+        x: tile.x + (dx * TILE_SIZE) / 2,
+        z: tile.z + (dz * TILE_SIZE) / 2,
+        facing: [dx, dz],
+        front: { column: tile.column + dx, row: tile.row + dz },
+      };
+    });
+  }
+
+  displayOf(productId) {
+    return this.displays.find((display) => display.productId === productId);
+  }
+
+  /** Walking distance in tiles from every tile to the nearest target tile. */
+  distancesTo(targets) {
+    const key = targets.map(({ column, row }) => `${column},${row}`).join(';');
+    if (!this.distanceFields.has(key)) {
+      this.distanceFields.set(key, this.floodFill(targets));
+    }
+    return this.distanceFields.get(key);
+  }
+
+  floodFill(targets) {
+    const distances = new Float32Array(this.rows * this.columns).fill(Infinity);
+    const queue = targets.map(({ column, row }) => ({ column, row }));
+    queue.forEach(({ column, row }) => (distances[row * this.columns + column] = 0));
+    for (let next = 0; next < queue.length; next += 1) {
+      const { column, row } = queue[next];
+      const distance = distances[row * this.columns + column] + 1;
+      for (const [dx, dz] of this.openSides(column, row)) {
+        // The search runs backwards from the target, so the racer would move the other way.
+        if (this.isClimbingSlide(column + dx, row + dz, -dz)) continue;
+        const index = (row + dz) * this.columns + column + dx;
+        if (distances[index] <= distance) continue;
+        distances[index] = distance;
+        queue.push({ column: column + dx, row: row + dz });
+      }
+    }
+    return distances;
+  }
+
+  walkingDistance(x, z, targets) {
+    const { column, row } = this.toTile(x, z);
+    return this.distancesTo(targets)[row * this.columns + column];
+  }
+
+  /** Pushes a circular body out of solid tiles. Returns the speed at which it hit something. */
+  resolveCollision(body, radius) {
+    let impact = 0;
+    const { column, row } = this.toTile(body.x, body.z);
+    for (let r = row - 1; r <= row + 1; r += 1) {
+      for (let c = column - 1; c <= column + 1; c += 1) {
+        if (!this.isSolid(c, r)) continue;
+        const nearestX = clamp(body.x, c * TILE_SIZE, (c + 1) * TILE_SIZE);
+        const nearestZ = clamp(body.z, r * TILE_SIZE, (r + 1) * TILE_SIZE);
+        const offsetX = body.x - nearestX;
+        const offsetZ = body.z - nearestZ;
+        const distance = Math.hypot(offsetX, offsetZ);
+        if (distance >= radius || distance === 0) continue;
+        const normalX = offsetX / distance;
+        const normalZ = offsetZ / distance;
+        body.x = nearestX + normalX * radius;
+        body.z = nearestZ + normalZ * radius;
+        const approach = body.vx * normalX + body.vz * normalZ;
+        if (approach >= 0) continue;
+        body.vx -= normalX * approach;
+        body.vz -= normalZ * approach;
+        impact = Math.max(impact, -approach);
+      }
+    }
+    return impact;
+  }
+
+  /** Whether a body of the given radius can travel straight between two points. */
+  isPathClear(from, to, radius) {
+    const sampleSpacing = 0.4;
+    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    const samples = Math.ceil(length / sampleSpacing);
+    for (let sample = 1; sample <= samples; sample += 1) {
+      const share = sample / samples;
+      const x = from.x + (to.x - from.x) * share;
+      const z = from.z + (to.z - from.z) * share;
+      const blocked = [-radius, radius].some((dx) =>
+        [-radius, radius].some((dz) => SOLID_TILES.has(this.symbolAt(x + dx, z + dz))),
+      );
+      if (blocked) return false;
+    }
+    return true;
+  }
+}
+
+export function clamp(value, low, high) {
+  return Math.min(high, Math.max(low, value));
+}
+
+function farthestFrom(chosen, candidates) {
+  const spacing = (tile) =>
+    Math.min(...chosen.map((other) => Math.hypot(other.x - tile.x, other.z - tile.z)));
+  return candidates.reduce((best, tile) => (spacing(tile) > spacing(best) ? tile : best));
+}
+
+function contains({ columns, rows }, column, row) {
+  return column >= columns[0] && column <= columns[1] && row >= rows[0] && row <= rows[1];
+}
