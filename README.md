@@ -3,6 +3,8 @@
 A 3D shopping cart racing party game for one or two players, played in the browser. Grab
 everything on the list, shove your rivals out of the way and get to the checkout first.
 
+![Pushing a cart down an empty aisle towards the checkout](docs/screenshot.webp)
+
 The game is an original work inspired by the supermarket racing games of the late 1990s. Its
 name, characters, stores, graphics, music and code are its own, and no material from any other
 game is used. All models, textures, sounds and music are generated in code.
