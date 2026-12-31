@@ -67,7 +67,7 @@ export function createMenu(images, onStart) {
     element(
       'header',
       { className: 'masthead' },
-      element('h1', {}, 'Kassalle!'),
+      element('h1', {}, 'TuxMart'),
       element('p', {}, 'Lista käteen, kärry liikkeelle ja muut pois tieltä.'),
     ),
     element(

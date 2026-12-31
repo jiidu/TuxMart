@@ -1,8 +1,10 @@
-const KEY = 'kassalle';
+const KEY = 'tuxmart';
+// The game's former name; read so that earlier records and choices survive the rename.
+const FORMER_KEY = 'kassalle';
 
 function readAll() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) ?? {};
+    return JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(FORMER_KEY)) ?? {};
   } catch (error) {
     console.warn('Saved data could not be read, starting fresh.', error);
     return {};

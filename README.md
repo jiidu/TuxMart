@@ -1,4 +1,4 @@
-# Kassalle!
+# TuxMart
 
 A 3D shopping cart racing party game for one or two players, played in the browser. Grab
 everything on the list, shove your rivals out of the way and get to the checkout first.
