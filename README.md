@@ -3,6 +3,8 @@
 Ten bargains, one mall and four shopping carts. TuxMart is a free and open source 3D shopping
 cart racing party game for one or two players, played in the browser and built with Three.js.
 
+**[Play it in your browser](https://jiidu.github.io/TuxMart/)**
+
 ![Tux races three rivals through the mall, where a jungle meets Paris](docs/screenshot.webp)
 
 - A four-storey mall with escalators, fountains and a checkout hall
