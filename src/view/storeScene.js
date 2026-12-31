@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { setFlatShading } from './primitives.js';
+import { applyLook } from './primitives.js';
 import { RetroPass } from './retroPass.js';
 
 // Indoor air for the retro look: the far end of the store fades into the dark.
 const RETRO_FOG = { near: 24, far: 85, brightness: 0.22 };
+// Enough to see across the whole mall.
+const VIEW_METRES = 160;
 const FLOOR_BOUNCE_COLOR = 0xb8b0a8;
 // Only the surroundings of whatever is being looked at cast shadows.
 const SHADOWS = { pixels: 2048, reach: 34, ahead: 14 };
@@ -17,15 +19,20 @@ export class StoreScene {
     this.scene.background = new THREE.Color(storeModel.theme.sky);
     if (graphics.retro) this.addFog();
     this.addLights();
-    this.add(storeModel.object);
+    // The store fills the picture. Characters are small, and dark ones need their highlights.
+    this.addWithLook(storeModel.object, Boolean(graphics.simpleLighting));
     this.retroPass = graphics.retro ? new RetroPass() : null;
     renderer.domElement.classList.toggle('pixelated', Boolean(graphics.retro));
   }
 
-  /** Materials are shared, so everything that is added gets the shading of this scene. */
+  /** Materials are shared, so everything that is added gets the look of this scene. */
   add(...objects) {
-    objects.forEach((object) => setFlatShading(object, Boolean(this.graphics.retro)));
-    this.scene.add(...objects);
+    objects.forEach((object) => this.addWithLook(object, false));
+  }
+
+  addWithLook(object, simpleLighting) {
+    applyLook(object, { flatShading: Boolean(this.graphics.retro), simpleLighting });
+    this.scene.add(object);
   }
 
   remove(object) {
@@ -87,6 +94,8 @@ export class StoreScene {
     const width = innerWidth / cameras.length;
     for (const camera of cameras) {
       camera.aspect = width / innerHeight;
+      // Nothing can be seen behind the fog.
+      camera.far = scene.fog?.far ?? VIEW_METRES;
       camera.updateProjectionMatrix();
     }
     const prepare = (index) => {

@@ -13,6 +13,9 @@ const CART_OFFSET = 0.3;
 const STEEL = paint(0xc9d2da, { metalness: 0.75, roughness: 0.3 });
 const BASKET = { width: 0.86, depth: 1.05, floor: 0.45, top: 0.98 };
 
+// Too thin for rounded edges to show, and there are dozens in every cart.
+const bar = (size, position) => box(size, STEEL, position, 0);
+
 export function createCart(color) {
   const { width, depth, floor, top } = BASKET;
   const middle = (floor + top) / 2;
@@ -22,26 +25,26 @@ export function createCart(color) {
   for (let index = 0; index <= barsPerSide; index += 1) {
     const share = index / barsPerSide - 0.5;
     for (const side of [-1, 1]) {
-      bars.push(box([0.02, height, 0.02], STEEL, [(side * width) / 2, middle, share * depth]));
-      bars.push(box([0.02, height, 0.02], STEEL, [share * width, middle, (side * depth) / 2]));
+      bars.push(bar([0.02, height, 0.02], [(side * width) / 2, middle, share * depth]));
+      bars.push(bar([0.02, height, 0.02], [share * width, middle, (side * depth) / 2]));
     }
-    bars.push(box([width, 0.02, 0.02], STEEL, [0, floor, share * depth]));
+    bars.push(bar([width, 0.02, 0.02], [0, floor, share * depth]));
   }
   const rims = [floor, middle, top].flatMap((y) => [
-    box([width + 0.04, 0.04, 0.04], STEEL, [0, y, -depth / 2]),
-    box([width + 0.04, 0.04, 0.04], STEEL, [0, y, depth / 2]),
-    box([0.04, 0.04, depth], STEEL, [-width / 2, y, 0]),
-    box([0.04, 0.04, depth], STEEL, [width / 2, y, 0]),
+    bar([width + 0.04, 0.04, 0.04], [0, y, -depth / 2]),
+    bar([width + 0.04, 0.04, 0.04], [0, y, depth / 2]),
+    bar([0.04, 0.04, depth], [-width / 2, y, 0]),
+    bar([0.04, 0.04, depth], [width / 2, y, 0]),
   ]);
   const wheels = [-1, 1].flatMap((x) =>
     [-1, 1].flatMap((z) => [
       turned(cylinder(0.11, 0.11, 0.08, 0x23262b, [x * 0.36, 0.11, z * 0.42]), [0, 0, Math.PI / 2]),
-      box([0.05, 0.3, 0.05], STEEL, [x * 0.36, 0.3, z * 0.42]),
+      bar([0.05, 0.3, 0.05], [x * 0.36, 0.3, z * 0.42]),
     ]),
   );
   const handle = [
     turned(cylinder(0.045, 0.045, 0.95, color, [0, 1.12, 0.72]), [0, 0, Math.PI / 2]),
-    ...[-1, 1].map((x) => box([0.04, 0.04, 0.3], STEEL, [x * 0.4, 1.05, 0.62])),
+    ...[-1, 1].map((x) => bar([0.04, 0.04, 0.3], [x * 0.4, 1.05, 0.62])),
     box([0.6, 0.2, 0.03], color, [0, 0.72, -depth / 2 - 0.03]),
   ];
   return merged(group(...bars, ...rims, ...wheels, ...handle));

@@ -95,6 +95,7 @@ test('choices are remembered, and unknown ones do no harm', async ({ page }) => 
   );
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Tux' }).first()).toBeChecked();
+  await expect(page.locator('input[value=low]')).toBeChecked();
 });
 
 test('arrow keys work in the menu, also after a game', async ({ page }) => {

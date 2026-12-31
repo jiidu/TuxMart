@@ -4,6 +4,7 @@ import { POWERUP_IDS } from '../data/powerups.js';
 import { PRODUCTS } from '../data/products.js';
 import { createCharacter } from './characters/index.js';
 import { turned } from './primitives.js';
+import { createRenderer } from './renderer.js';
 import { createProduct } from './productModels.js';
 import { createPowerupIcon } from './propModels.js';
 
@@ -20,7 +21,7 @@ const POWERUP_SCALE = 0.8;
 /** Photographs the 3D models, so that menus, lists and adverts match what is in the store. */
 export class Studio {
   constructor() {
-    this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    this.renderer = createRenderer({ alpha: true, antialias: true });
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
   }
 

@@ -3,9 +3,9 @@
 Ten bargains, one mall and four shopping carts. TuxMart is a 3D shopping cart racing party game for
 one or two players, played in the browser.
 
-![Tux wins a pineapple in the mall and stars in its advert](docs/screenshot.webp)
+![Tux races three rivals through the mall, where a jungle meets Paris](docs/screenshot.webp)
 
-- A four-storey mall with escalators and fountains
+- A four-storey mall with escalators, fountains and a checkout hall
 - Eight departments, each a world of its own from a jungle to outer space, with signs to find them
 - Four power-ups: turbo espresso, soap slick, mega magnet and foghorn
 - Shortcuts through the air: central vacuum tubes, and trapdoors for those who find them
@@ -13,7 +13,7 @@ one or two players, played in the browser.
 - Four characters: Tux, Ricky Rocket, Max Muscle and Birgitta Book
 - Computer drivers who do not always know where they are going
 - Split screen for two players, with keyboard or gamepads
-- A chunky 1999 look by default, with a detailed and a light alternative
+- A light and clear look by default, with a detailed and a chunky 1999 alternative
 
 ## A tribute
 
@@ -59,9 +59,9 @@ set of keys.
 
 ## Graphics settings
 
-- **Year 1999** (default) – few pixels, flat polygons and dithered 16-bit colour
+- **Year 1999** – few pixels, flat polygons and dithered 16-bit colour
 - **Fancy** – full resolution with shadows
-- **Light** – for computers without a proper graphics card
+- **Light** (default) – no shadows, runs also without a proper graphics card
 
 The offers are read aloud when the system has an English voice.
 

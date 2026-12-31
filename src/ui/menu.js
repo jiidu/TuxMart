@@ -11,7 +11,7 @@ const PLAYER_COUNTS = [{ id: '1' }, { id: '2' }];
 const DEFAULT_CHOICES = {
   players: '1',
   difficulty: 'easy',
-  graphics: 'retro',
+  graphics: 'low',
   music: 'on',
   effects: 'on',
   character0: 'tux',

@@ -20,7 +20,7 @@ import { EscalatorModel } from './escalatorModel.js';
 import { Airship, createAdverts, createBunting } from './mallDecor.js';
 import { createProduct } from './productModels.js';
 import { createRideModel } from './rideModels.js';
-import { createDepartmentSigns, Landmark, Signpost } from './signage.js';
+import { createCheckoutGate, createDepartmentSigns, createSignpost, Landmark } from './signage.js';
 import { Walls } from './walls.js';
 
 const WALL_HEIGHT = 5.2;
@@ -33,7 +33,7 @@ const GOODS_COLORS = [
 // There are hundreds of bushes, so each one is kept simple.
 const BUSH_SEGMENTS = [10, 6];
 // The store is baked in squares of this many tiles, so that those out of sight are not drawn.
-const REGION_TILES = 14;
+const REGION_TILES = 8;
 // Hung high enough for the camera to pass below.
 const FLOATER_HEIGHT = { lowest: 5, spread: 1.6 };
 // Keeps department floors above the ground floor they lie on.
@@ -78,8 +78,7 @@ export class StoreModel {
     this.centrepieces = floor.store.departments.map(
       ({ id }) => new Centrepiece(floor, id, SHELF_HEIGHT),
     );
-    this.signposts = floor.findTiles('I').map((post) => new Signpost(floor, post));
-    const models = [...this.moving, ...this.signposts, ...this.centrepieces];
+    const models = [...this.moving, ...this.centrepieces];
     models.forEach(({ object }) => this.object.add(object));
   }
 
@@ -87,9 +86,9 @@ export class StoreModel {
     this.moving.forEach((model) => model.update(dt));
   }
 
-  /** Turns the signs towards one camera and clears its view. */
+  /** Clears the view of one camera. */
   prepareFor(camera) {
-    const models = [...this.landmarks, ...this.signposts, ...this.centrepieces];
+    const models = [...this.landmarks, ...this.centrepieces];
     models.forEach((model) => model.prepareFor(camera));
   }
 
@@ -161,7 +160,7 @@ export class StoreModel {
     }
     const { x, z, width, depth } = measureArea(columns, rows);
     this.object.add(
-      ...this.walls.createStoreySides(storey),
+      bakeWalls(this.walls.createStoreySides(storey)),
       box([width + 0.1, 0.25, depth + 0.1], this.theme.trim, [x, height - 0.15, z], 0),
     );
   }
@@ -230,7 +229,7 @@ export class StoreModel {
     const top = Math.max(...store.platforms.map(({ height }) => height)) + WALL_HEIGHT;
     const room = { width: width - TILE_SIZE * 2, depth: depth - TILE_SIZE * 2 };
     const middle = { x: width / 2, z: depth / 2 };
-    this.object.add(...this.walls.createOuterWalls(top));
+    this.object.add(bakeWalls(this.walls.createOuterWalls(top)));
     const { trim } = this.theme;
     for (const side of [0, 1]) {
       const [x, z] = [(side - 0.5) * room.width, (side - 0.5) * room.depth];
@@ -279,6 +278,9 @@ export class StoreModel {
     parts.add(box([1.5, 0.9, TILE_SIZE], 0xf3efe6, [x, 0.45, z], 0.08));
     parts.add(box([1, 0.04, TILE_SIZE - 0.3], 0x2a2d33, [x, 0.92, z]));
     parts.add(box([0.5, 0.35, 0.12], 0x2a2d33, [x + 0.4, 1.2, z + 0.7]));
+    const isStart = this.floor.symbolAt(x, z - TILE_SIZE) !== 'C';
+    // One sign is enough for a counter that is several tiles long.
+    if (!isStart) return;
     parts.add(box([0.09, 2.3, 0.09], 0x8a939c, [x, 1.15, z - 1]));
     const board = sign(TEXTS.signs.checkout, {
       width: 1.6,
@@ -410,6 +412,8 @@ export class StoreModel {
     this.object.add(
       ...createAdverts(floor, random, studio),
       ...createDepartmentSigns(floor, SHELF_HEIGHT, this.centrepieceSpots),
+      ...floor.findTiles('I').map((post) => createSignpost(floor, post)),
+      createCheckoutGate(floor, floor.store.checkoutGate),
       createBunting(floor, floor.store.bunting),
     );
   }
@@ -419,6 +423,13 @@ export class StoreModel {
 function regionOf({ x, z }) {
   const size = REGION_TILES * TILE_SIZE;
   return `${Math.floor(x / size)},${Math.floor(z / size)}`;
+}
+
+/** Walls stand behind everything else, so they catch shadows but do not cast any. */
+function bakeWalls(faces) {
+  const walls = merged(group(...faces), regionOf);
+  walls.children.forEach((wall) => (wall.castShadow = false));
+  return walls;
 }
 
 /** The middle and the size in metres of a rectangle of tiles. */
