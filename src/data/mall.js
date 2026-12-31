@@ -97,7 +97,7 @@ export const MALL = {
     '#..SSSS..SS.R.....FFFF.....R.SS..SSSS..#',
     '#......I...oR.....FFFF.....Ro...I......#',
     '#...........R..............R...........#',
-    '#RRRRRRR..RRR....I.........RRR..RRRRRRR#',
+    '#RRRRRRR..RRR..I...........RRR..RRRRRRR#',
     '#SSSSS.Rv^R..................Rv^R.SSSSS#',
     '#......Rv^R..SSSS......SSSS..Rv^R......#',
     '#.SSSS.Rv^R..SSSS......SSSS..Rv^R.SSSS.#',

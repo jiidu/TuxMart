@@ -161,3 +161,13 @@ test('every department has a theme, a mural and room for its centrepiece', () =>
     assert.ok(nearest > 1.2, `${id} ${nearest}`);
   }
 });
+
+test('nothing blocks the way of those who drive straight ahead at the start', () => {
+  const floor = new Floor(MALL);
+  const clearTiles = 5;
+  for (const { column, row } of floor.starts) {
+    for (let step = 1; step <= clearTiles; step += 1) {
+      assert.equal(floor.tileAt(column, row - step), '.', `${column},${row - step}`);
+    }
+  }
+});
