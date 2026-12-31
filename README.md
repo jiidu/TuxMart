@@ -1,15 +1,30 @@
 # TuxMart
 
-A 3D shopping cart racing party game for one or two players, played in the browser. Grab
-everything on the list, shove your rivals out of the way and get to the checkout first.
+Grab the shopping list, get the cart rolling and shove everyone else out of the way. TuxMart is a 3D
+shopping cart racing party game for one or two players, played in the browser.
 
 ![Pushing a cart down an empty aisle towards the checkout](docs/screenshot.webp)
 
-The game is an original work inspired by the supermarket racing games of the late 1990s. Its
-characters, stores, graphics, music and code are its own, and no material from any other game is
-used. All models, textures, sounds and music are generated in code.
+- Five stores, from a small corner shop to a three-storey mall with escalators and a slide
+- Four game modes, including a cup that runs through every store
+- Six characters, and computer drivers to fill the empty places
+- Split screen for two players, with keyboard or gamepads
+- A chunky 1999 look by default, with a detailed and a light alternative
+
+The game itself is in Finnish.
+
+## A tribute
+
+TuxMart is a tribute to a game called Mega Game 1, which I played a lot as a child with my siblings
+and cousins. This is an attempt to bring back that feeling of everyone crowding around the same
+screen.
+
+It is a tribute, not a copy: the characters, stores, graphics, music and code are original, and no
+material from any other game is used. All models, textures, sounds and music are generated in code.
 
 ## Running
+
+You need [Node.js](https://nodejs.org/) and npm.
 
 ```sh
 npm install
