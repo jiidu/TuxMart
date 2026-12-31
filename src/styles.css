@@ -550,6 +550,59 @@ button:focus-visible {
   }
 }
 
+/* The advert for a product that was just won: a photograph with a slogan. */
+.advert {
+  width: 15rem;
+  margin-top: 0.8rem;
+}
+
+.advert-card {
+  overflow: hidden;
+  padding-bottom: 0.8rem;
+  border: 4px solid var(--paper);
+  border-radius: 12px;
+  background: var(--player);
+  color: var(--ink);
+  text-align: center;
+  animation: advertise 4.6s both;
+}
+
+.advert-card canvas {
+  display: block;
+  width: 100%;
+  background: repeating-conic-gradient(from 6deg at 50% 60%, #fff8e6 0 12deg, #ffe08a 12deg 24deg);
+}
+
+.advert-card strong {
+  display: block;
+  margin: -0.7em 0.5rem 0.3rem;
+  padding: 0.1em 0.3em;
+  background: var(--ink);
+  color: var(--paper);
+  font: 900 italic 1.45rem / 1.15 var(--display);
+  transform: rotate(-3deg);
+}
+
+.advert-card p {
+  margin: 0;
+  padding: 0.2rem 0.8rem 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+@keyframes advertise {
+  0%,
+  100% {
+    transform: translateX(-120%);
+  }
+
+  8%,
+  92% {
+    transform: none;
+  }
+}
+
 /* --- Dialogs ---------------------------------------------------------------------------- */
 
 .dialog-backdrop {
@@ -620,6 +673,10 @@ button:focus-visible {
   .standings {
     width: 150px;
   }
+
+  .advert {
+    width: 11.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -630,5 +687,9 @@ button:focus-visible {
 
   .countdown span {
     animation-fill-mode: none;
+  }
+
+  .advert-card {
+    animation-timing-function: step-end;
   }
 }

@@ -20,11 +20,14 @@ const CAMERA_FOLLOW_RATE = 5;
 const RETRO_FOG = { near: 14, far: 48, brightness: 0.22 };
 const FIELD_OF_VIEW = { normal: 58, fast: 68 };
 const FLOOR_BOUNCE_COLOR = 0xb8b0a8;
+// Only the surroundings of the player who is being drawn cast shadows.
+const SHADOWS = { pixels: 2048, reach: 34, ahead: 14 };
+const SUN_OFFSET = new THREE.Vector3(-20, 40, 28);
 const CONFETTI = [0xff5a3c, 0x19b5a5, 0xffc22e, 0x9a6bff, 0xffffff];
 
 /** Draws a match: reads the simulation state every frame and reacts to its events. */
 export class MatchView {
-  constructor(renderer, match, graphics) {
+  constructor(renderer, match, graphics, studio) {
     this.renderer = renderer;
     this.graphics = graphics;
     this.match = match;
@@ -33,7 +36,7 @@ export class MatchView {
     this.scene.background = new THREE.Color(match.floor.store.theme.sky);
     if (graphics.retro) this.addFog();
     this.addLights();
-    this.storeModel = new StoreModel(match.floor);
+    this.storeModel = new StoreModel(match.floor, studio);
     this.particles = new Particles();
     this.racerModels = match.racers.map((racer) => new RacerModel(racer, match.floor));
     this.robotModels = match.robots.map(createRobot);
@@ -48,6 +51,7 @@ export class MatchView {
     );
     this.racerModels.forEach((model) => model.useBlobShadows(!graphics.shadows));
     this.players = this.createPlayers();
+    setFlatShading(this.scene, Boolean(graphics.retro));
     this.retroPass = graphics.retro ? new RetroPass() : null;
     renderer.domElement.classList.toggle('pixelated', Boolean(graphics.retro));
   }
@@ -73,15 +77,12 @@ export class MatchView {
 
   addLights() {
     const { theme } = this.match.floor.store;
-    const { width, depth } = this.match.floor;
     this.scene.add(new THREE.HemisphereLight(0xffffff, FLOOR_BOUNCE_COLOR, theme.ambient));
+    const { pixels, reach } = SHADOWS;
     const sun = new THREE.DirectionalLight(0xfff3df, theme.sun);
-    sun.position.set(width * 0.3, 40, depth * 0.85);
-    sun.target.position.set(width / 2, 0, depth / 2);
     sun.castShadow = this.graphics.shadows;
-    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.mapSize.set(pixels, pixels);
     sun.shadow.normalBias = 0.05;
-    const reach = Math.hypot(width, depth) / 2;
     Object.assign(sun.shadow.camera, {
       left: -reach,
       right: reach,
@@ -90,7 +91,25 @@ export class MatchView {
       near: 1,
       far: 120,
     });
+    this.sun = sun;
+    this.sunSide = new THREE.Vector3(0, 1, 0).cross(SUN_OFFSET).normalize();
+    this.sunUp = SUN_OFFSET.clone().cross(this.sunSide).normalize();
+    this.aimSun({ x: this.match.floor.width / 2, z: this.match.floor.depth / 2, heading: 0 });
     this.scene.add(sun, sun.target);
+  }
+
+  /** Moves the shadows to where a racer is looking. */
+  aimSun({ x, z, heading }) {
+    const { reach, pixels, ahead } = SHADOWS;
+    const { target, position } = this.sun;
+    target.position.set(x - Math.sin(heading) * ahead, 0, z - Math.cos(heading) * ahead);
+    // Moving by whole shadow pixels keeps the edges of the shadows from crawling.
+    const pixel = (reach * 2) / pixels;
+    for (const axis of [this.sunSide, this.sunUp]) {
+      const along = target.position.dot(axis);
+      target.position.addScaledVector(axis, Math.round(along / pixel) * pixel - along);
+    }
+    position.copy(target.position).add(SUN_OFFSET);
   }
 
   handleEvent(event) {
@@ -154,7 +173,6 @@ export class MatchView {
     });
     this.updateLooseModels();
     this.particles.update(dt);
-    setFlatShading(this.scene, Boolean(this.graphics.retro));
     this.players.forEach((player) => {
       player.guide.update(this.time);
       this.updateCamera(player, dt);
@@ -189,6 +207,7 @@ export class MatchView {
     for (const thing of present) {
       if (!this.looseModels.has(thing)) {
         const model = thing.productId ? createProduct(thing.productId, 0.75) : createPuddle();
+        setFlatShading(model, Boolean(this.graphics.retro));
         this.looseModels.set(thing, model);
         this.scene.add(model);
       }
@@ -272,6 +291,8 @@ export class MatchView {
     cameras.forEach((camera, index) => {
       renderer.setViewport(index * width, 0, width, innerHeight);
       renderer.setScissor(index * width, 0, width, innerHeight);
+      const { racer, heading } = this.players[index];
+      if (this.graphics.shadows) this.aimSun({ x: racer.x, z: racer.z, heading });
       renderer.render(scene, camera);
     });
   }

@@ -28,10 +28,10 @@ export const MALL = {
   ],
   // Four storeys around an atrium; only the north and the wings are above the ground.
   platforms: [
-    { columns: [0, 39], rows: [0, 6], height: 9 },
-    { columns: [0, 39], rows: [7, 14], height: 6 },
-    { columns: [0, 12], rows: [15, 24], height: 3 },
-    { columns: [27, 39], rows: [15, 24], height: 3 },
+    { columns: [0, 39], rows: [0, 6], height: 9, tiles: ['#f6e6cf', '#e3bf98'] },
+    { columns: [0, 39], rows: [7, 14], height: 6, tiles: ['#e6f0e4', '#b9d6c3'] },
+    { columns: [0, 12], rows: [15, 24], height: 3, tiles: ['#fbeceb', '#efc4c0'] },
+    { columns: [27, 39], rows: [15, 24], height: 3, tiles: ['#fbeceb', '#efc4c0'] },
   ],
   ramps: [
     { columns: [6, 7], rows: [7, 10], north: 9, south: 6 },
@@ -48,6 +48,13 @@ export const MALL = {
     { kind: 'catapult', from: [20, 25], to: [20, 11] },
     { kind: 'catapult', from: [25, 5], to: [25, 28] },
   ],
+  // Strings of flags across the atrium, and the circle flown by the airship.
+  bunting: [
+    { from: [12, 15], to: [27, 15], height: 9.5 },
+    { from: [12, 19], to: [27, 17], height: 8.4 },
+    { from: [12, 24], to: [27, 24], height: 7.4 },
+  ],
+  airship: { centre: [19.5, 20.5], radius: 11, height: 10.5 },
   plan: [
     '########################################',
     '#SSSSSS..SSSSSSSS......SSSSSSSS..SSSSSS#',

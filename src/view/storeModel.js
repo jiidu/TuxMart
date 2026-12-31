@@ -15,10 +15,18 @@ import {
   paint,
   sign,
 } from './primitives.js';
+import {
+  Airship,
+  createAdverts,
+  createBunting,
+  createDepartmentSigns,
+  createShopFronts,
+  wallFace,
+} from './mallDecor.js';
 import { createProduct } from './productModels.js';
 import { createRideModel } from './rideModels.js';
 
-export const WALL_HEIGHT = 3.2;
+const WALL_HEIGHT = 3.2;
 const SHELF_HEIGHT = 1.9;
 const SHELF_LEVELS = [0.42, 0.98, 1.54];
 const GOODS_PER_LEVEL = 6;
@@ -26,13 +34,18 @@ const GOODS_COLORS = [
   0xe85d4a, 0xf4b942, 0x4aa8a0, 0x5b7fd1, 0xf3efe2, 0x8bbf56, 0xd980a8, 0x8a5fb0,
 ];
 // There are hundreds of bushes, so each one is kept simple.
-const BUSH_SEGMENTS = [12, 8];
+const BUSH_SEGMENTS = [10, 6];
+// The store is baked in squares of this many tiles, so that those out of sight are not drawn.
+const REGION_TILES = 14;
+const SPECKLE_COLORS = ['#ffffff', '#8d8496', '#c9a78a'];
 const LEAF_COLORS = [0x4f8f3a, 0x79b356, 0x5fa04a];
 
 /** Builds everything in a store that stays in place, such as shelves, belts, fountains and rides. */
 export class StoreModel {
-  constructor(floor) {
+  /** @param studio takes the pictures for the adverts on the walls */
+  constructor(floor, studio) {
     this.floor = floor;
+    this.studio = studio;
     this.theme = floor.store.theme;
     this.random = createRandom(floor.store.seed);
     this.object = new THREE.Group();
@@ -41,49 +54,63 @@ export class StoreModel {
     this.addTiles();
     this.addGoods();
     this.addDisplays();
-    this.addPosters();
+    this.addDecor();
     this.fountains = floor
       .findFountains()
       .map((fountain) => new FountainModel(fountain, floor.heightAt(fountain.x, fountain.z)));
     this.rideModels = floor.rides.map(createRideModel);
-    [...this.fountains, ...this.rideModels].forEach(({ object }) => this.object.add(object));
+    this.airship = new Airship(floor, floor.store.airship);
+    this.moving = [...this.fountains, ...this.rideModels, this.airship];
+    this.moving.forEach(({ object }) => this.object.add(object));
   }
 
   update(dt) {
     this.beltTexture.offset.y -= dt * 1.3;
-    [...this.fountains, ...this.rideModels].forEach((model) => model.update(dt));
+    this.moving.forEach((model) => model.update(dt));
   }
 
   addFloor() {
-    const { columns, rows } = this.floor;
-    const [light, dark] = this.theme.floor;
-    const texture = canvasTexture(256, 256, (pen, size) => {
+    const { columns, rows, store } = this.floor;
+    this.shopFronts = createShopFronts(this.theme.wall);
+    const ground = { columns: [0, columns - 1], rows: [0, rows - 1], height: 0 };
+    this.addStorey({ ...ground, tiles: this.theme.floor });
+    store.platforms.forEach((platform) => this.addStorey(platform));
+  }
+
+  /** Polished terrazzo in two colours; every storey has its own pair. */
+  createFloorMaterial([light, dark]) {
+    const texture = canvasTexture(512, 512, (pen, size) => {
       const half = size / 2;
       pen.fillStyle = light;
       pen.fillRect(0, 0, size, size);
       pen.fillStyle = dark;
       pen.fillRect(0, 0, half, half);
       pen.fillRect(half, half, half, half);
-      pen.strokeStyle = 'rgba(0, 0, 0, 0.07)';
-      pen.lineWidth = 3;
+      const speckles = 900;
+      pen.globalAlpha = 0.35;
+      for (let index = 0; index < speckles; index += 1) {
+        pen.fillStyle = pick(this.random, SPECKLE_COLORS);
+        const chip = 2 + this.random() * 4;
+        pen.fillRect(this.random() * size, this.random() * size, chip, chip * 0.7);
+      }
+      pen.globalAlpha = 1;
+      pen.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+      pen.lineWidth = 4;
       pen.strokeRect(0, 0, half, half);
       pen.strokeRect(half, half, half, half);
     });
-    const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.45 });
-    this.floorMaterial = material;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    this.addStorey({ columns: [0, columns - 1], rows: [0, rows - 1], height: 0 });
-    this.floor.store.platforms?.forEach((platform) => this.addStorey(platform));
+    return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.4 });
   }
 
-  /** A block of floor whose visible top is tiled; blocks above ground also get solid sides. */
-  addStorey({ columns: [left, right], rows: [first, last], height }) {
+  /** A block of floor with a tiled top; the sides of blocks above ground are shop fronts. */
+  addStorey({ columns: [left, right], rows: [first, last], height, tiles }) {
     const width = (right - left + 1) * TILE_SIZE;
     const depth = (last - first + 1) * TILE_SIZE;
     const x = left * TILE_SIZE + width / 2;
     const z = first * TILE_SIZE + depth / 2;
-    const top = flatPlane(width, depth, this.floorMaterial, x, height, z);
+    const top = flatPlane(width, depth, this.createFloorMaterial(tiles), x, height, z);
     const uv = top.geometry.attributes.uv;
     const [columns, rows] = [right - left + 1, last - first + 1];
     for (let index = 0; index < uv.count; index += 1) {
@@ -91,11 +118,21 @@ export class StoreModel {
     }
     this.object.add(top);
     if (height === 0) return;
-    const thickness = height - 0.02;
+    this.addWallsAround({ x, z, width, depth, height, outward: 1 });
     this.object.add(
-      box([width, thickness, depth], this.theme.wall, [x, thickness / 2, z], 0),
       box([width + 0.1, 0.25, depth + 0.1], this.theme.trim, [x, height - 0.15, z], 0),
     );
+  }
+
+  /** Shop fronts on all four sides of a block, seen from outside (1) or from inside (-1). */
+  addWallsAround({ x, z, width, depth, height, outward }) {
+    const sides = [
+      { x, z: z + (outward * depth) / 2, turn: 0, width },
+      { x, z: z - (outward * depth) / 2, turn: Math.PI, width },
+      { x: x + (outward * width) / 2, z, turn: Math.PI / 2, width: depth },
+      { x: x - (outward * width) / 2, z, turn: -Math.PI / 2, width: depth },
+    ];
+    this.object.add(...sides.map((side) => wallFace(this.shopFronts, { ...side, height })));
   }
 
   /** Moves whatever `build` adds onto the storey the tile belongs to. */
@@ -121,14 +158,14 @@ export class StoreModel {
     };
     this.floor.forEachTile((tile, column, row) => {
       const { x, z } = this.floor.centre(column, row);
-      if (tile === '#') this.addWall(parts, x, z);
       if (tile in builders) {
         this.buildOnStorey(parts, x, z, (target) => builders[tile](target, x, z));
       }
       if (tile in surfaces) this.addSurface(surfaces[tile], x, z, 0);
       if (tile in beltTurns) this.addSurface(belt, x, z, beltTurns[tile]);
     });
-    this.object.add(merged(parts));
+    this.addOuterWalls(parts);
+    this.object.add(merged(parts, regionOf));
   }
 
   /** A tile-sized covering that follows the slope of a ramp. */
@@ -159,8 +196,11 @@ export class StoreModel {
       }),
     );
     parts.add(...bushes);
-    const birchChance = 0.16;
-    if (this.random() > birchChance) return;
+    const lampChance = 0.08;
+    const birchChance = 0.2;
+    const choice = this.random();
+    if (choice < lampChance) this.addLamp(parts, x, z);
+    if (choice < lampChance || choice > birchChance) return;
     parts.add(
       cylinder(0.08, 0.12, 2.4, 0xf4f1e8, [x, 1.7, z], 8),
       ...[1.1, 1.7, 2.2].map((y) => cylinder(0.105, 0.115, 0.08, 0x2b2b2b, [x, y, z], 8)),
@@ -168,15 +208,30 @@ export class StoreModel {
     );
   }
 
-  addWall(parts, x, z) {
-    const { wall, trim } = this.theme;
-    const storeys = this.floor.store.platforms?.map(({ height }) => height) ?? [];
-    const top = Math.max(0, ...storeys) + WALL_HEIGHT;
-    parts.add(box([TILE_SIZE, top, TILE_SIZE], wall, [x, top / 2, z], 0));
-    parts.add(box([TILE_SIZE + 0.05, 0.25, TILE_SIZE + 0.05], trim, [x, top, z], 0));
-    // Covers the top so that only a thin edge of the trim shows.
-    parts.add(box([TILE_SIZE, 0.3, TILE_SIZE], wall, [x, top, z], 0));
-    parts.add(box([TILE_SIZE + 0.05, 0.2, TILE_SIZE + 0.05], trim, [x, 0.1, z], 0));
+  addLamp(parts, x, z) {
+    parts.add(
+      cylinder(0.05, 0.07, 2.5, 0x2f4858, [x, 1.75, z], 8),
+      box([1.1, 0.06, 0.06], 0x2f4858, [x, 2.9, z], 0),
+      ...[-0.5, 0.5].map((side) =>
+        ball(0.2, glow(0xffedb8, 1.1), [x + side, 2.72, z], [1, 1, 1], BUSH_SEGMENTS),
+      ),
+    );
+  }
+
+  addOuterWalls(parts) {
+    const { width, depth, store } = this.floor;
+    const top = Math.max(...store.platforms.map(({ height }) => height)) + WALL_HEIGHT;
+    const room = { width: width - TILE_SIZE * 2, depth: depth - TILE_SIZE * 2 };
+    const middle = { x: width / 2, z: depth / 2 };
+    this.addWallsAround({ ...middle, ...room, height: top, outward: -1 });
+    const { trim } = this.theme;
+    for (const side of [0, 1]) {
+      const [x, z] = [(side - 0.5) * room.width, (side - 0.5) * room.depth];
+      parts.add(
+        box([room.width, 0.3, 0.3], trim, [middle.x, top, middle.z + z], 0),
+        box([0.3, 0.3, room.depth], trim, [middle.x + x, top, middle.z], 0),
+      );
+    }
   }
 
   /** Spare stock on top of the shelves, except where a product is on display. */
@@ -188,8 +243,8 @@ export class StoreModel {
     if (isDisplay || this.random() > chance) return;
     const height = 0.3 + this.random() * 0.25;
     const size = [0.7 + this.random() * 0.5, height, 0.7 + this.random() * 0.4];
-    const carton = box(size, 0xc49a6c, [x, SHELF_HEIGHT + 0.05 + height / 2, z]);
-    const tape = box([0.12, height + 0.02, size[2] + 0.02], 0xe8d3a8, carton.position.toArray());
+    const carton = box(size, 0xc49a6c, [x, SHELF_HEIGHT + 0.05 + height / 2, z], 0);
+    const tape = box([0.12, height + 0.02, size[2] + 0.02], 0xe8d3a8, carton.position.toArray(), 0);
     carton.rotation.y = this.random() * 0.8 - 0.4;
     tape.rotation.y = carton.rotation.y;
     parts.add(carton, tape);
@@ -198,13 +253,13 @@ export class StoreModel {
   addShelf(parts, x, z) {
     const { shelf, trim } = this.theme;
     const board = TILE_SIZE - 0.1;
-    parts.add(box([TILE_SIZE, 0.22, TILE_SIZE], shelf, [x, 0.11, z]));
+    parts.add(box([TILE_SIZE, 0.22, TILE_SIZE], shelf, [x, 0.11, z], 0));
     // The solid core sits behind the goods, which fill the outer edge of the shelf.
     parts.add(box([board - 0.9, SHELF_HEIGHT, board - 0.9], shelf, [x, SHELF_HEIGHT / 2, z], 0));
     for (const level of SHELF_LEVELS) {
       parts.add(box([board, 0.06, board], trim, [x, level - 0.18, z], 0));
     }
-    parts.add(box([TILE_SIZE, 0.1, TILE_SIZE], shelf, [x, SHELF_HEIGHT, z]));
+    parts.add(box([TILE_SIZE, 0.1, TILE_SIZE], shelf, [x, SHELF_HEIGHT, z], 0));
   }
 
   addCheckout(parts, x, z) {
@@ -233,14 +288,21 @@ export class StoreModel {
         places.push(...this.goodsOnSide(tile, dx, dz));
       }
     }
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
-    const goods = new THREE.InstancedMesh(geometry, this.createPackageMaterial(), places.length);
-    places.forEach(({ matrix, color }, index) => {
-      goods.setMatrixAt(index, matrix);
-      goods.setColorAt(index, color);
-    });
-    goods.receiveShadow = true;
-    this.object.add(goods);
+    const material = this.createPackageMaterial();
+    const shapes = {
+      box: new THREE.BoxGeometry(1, 1, 1),
+      can: new THREE.CylinderGeometry(0.5, 0.5, 1, 9),
+    };
+    const batches = Map.groupBy(places, ({ shape, region }) => `${shape}|${region}`);
+    for (const batch of batches.values()) {
+      const goods = new THREE.InstancedMesh(shapes[batch[0].shape], material, batch.length);
+      batch.forEach(({ matrix, color }, index) => {
+        goods.setMatrixAt(index, matrix);
+        goods.setColorAt(index, color);
+      });
+      goods.receiveShadow = true;
+      this.object.add(goods);
+    }
   }
 
   /** A printed label in shades of grey; every package tints it with its own colour. */
@@ -272,6 +334,9 @@ export class StoreModel {
       // One product type per level looks like a real, neatly stocked shelf.
       const color = new THREE.Color(pick(this.random, GOODS_COLORS));
       const height = 0.26 + this.random() * 0.12;
+      const canChance = 0.35;
+      const shape = this.random() < canChance ? 'can' : 'box';
+      const region = regionOf(tile);
       return Array.from({ length: GOODS_PER_LEVEL }, (_, index) => {
         const along = (index - (GOODS_PER_LEVEL - 1) / 2) * spacing;
         const matrix = new THREE.Matrix4().makeScale(spacing * 0.8, height, spacing * 0.8);
@@ -281,7 +346,7 @@ export class StoreModel {
           tile.z + dz * distanceFromCentre + dx * along,
         );
         const shade = 0.85 + this.random() * 0.25;
-        return { matrix, color: color.clone().multiplyScalar(shade) };
+        return { matrix, shape, region, color: color.clone().multiplyScalar(shade) };
       });
     });
   }
@@ -327,18 +392,20 @@ export class StoreModel {
     return tag;
   }
 
-  addPosters() {
-    const spacing = 11;
-    const { posters } = TEXTS.signs;
-    const count = Math.floor(this.floor.width / spacing);
-    for (let index = 0; index < count; index += 1) {
-      const text = posters[(index + this.floor.store.seed) % posters.length];
-      const poster = sign(text, { width: 5, height: 0.9, background: '#fff4d2', color: '#c8321f' });
-      const x = ((index + 0.5) * this.floor.width) / count;
-      poster.position.set(x, this.floor.heightAt(x, TILE_SIZE) + 2.5, TILE_SIZE + 0.05);
-      this.object.add(poster);
-    }
+  addDecor() {
+    const { floor, random, studio } = this;
+    this.object.add(
+      ...createAdverts(floor, random, studio),
+      ...createDepartmentSigns(floor, SHELF_HEIGHT),
+      createBunting(floor, floor.store.bunting),
+    );
   }
+}
+
+/** The square of the store that a point belongs to. */
+function regionOf({ x, z }) {
+  const size = REGION_TILES * TILE_SIZE;
+  return `${Math.floor(x / size)},${Math.floor(z / size)}`;
 }
 
 function flatPlane(width, depth, material, x, y, z) {

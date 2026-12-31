@@ -1,5 +1,6 @@
 // Prices are in Finnish markka, as they were before the euro.
-// Every product has a matching 3D model in view/productModels.js, keyed by id.
+// Every product has a matching 3D model in view/productModels.js or
+// view/householdModels.js, keyed by id.
 export const PRODUCTS = [
   { id: 'milk', price: 4.2 },
   { id: 'bread', price: 7.9 },
@@ -21,6 +22,26 @@ export const PRODUCTS = [
   { id: 'candy', price: 12.9 },
   { id: 'cassette', price: 13.5 },
   { id: 'video', price: 24.9 },
+  { id: 'ketchup', price: 12.5 },
+  { id: 'cereal', price: 18.9 },
+  { id: 'honey', price: 27.5 },
+  { id: 'donut', price: 7.5 },
+  { id: 'pineapple', price: 22.9 },
+  { id: 'sardines', price: 8.9 },
+  { id: 'toothpaste', price: 13.9 },
+  { id: 'shampoo', price: 23.9 },
+  { id: 'lightbulb', price: 6.9 },
+  { id: 'duck', price: 15.5 },
+  { id: 'cactus', price: 29.9 },
+  { id: 'alarmclock', price: 37.5 },
+  { id: 'sock', price: 9.5 },
+  { id: 'hammer', price: 42.9 },
+  { id: 'battery', price: 11.9 },
+  { id: 'teapot', price: 35.9 },
+  { id: 'floppy', price: 14.4 },
+  { id: 'joystick', price: 49.9 },
+  { id: 'plunger', price: 26.5 },
+  { id: 'umbrella', price: 33.9 },
 ];
 
 export const PRODUCT_BY_ID = Object.fromEntries(PRODUCTS.map((product) => [product.id, product]));

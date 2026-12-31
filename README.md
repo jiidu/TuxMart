@@ -7,6 +7,7 @@ one or two players, played in the browser.
 
 - A four-storey mall with escalators and fountains
 - Shortcuts through the air: central vacuum tubes and catapults
+- Forty products from invented brands, each with its own advert starring your character
 - Four characters: Tux, Ricky Rocket, Max Muscle and Birgitta Book
 - Computer drivers who do not always know where they are going
 - Split screen for two players, with keyboard or gamepads
