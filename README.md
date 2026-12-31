@@ -13,7 +13,7 @@ one or two players, played in the browser.
 - Four characters: Tux, Ricky Rocket, Max Muscle and Birgitta Book
 - Computer drivers who do not always know where they are going
 - Split screen for two players, with keyboard or gamepads
-- A chunky 1999 look by default, with a detailed and a light alternative
+- A light and clear look by default, with a detailed and a chunky 1999 alternative
 
 ## A tribute
 
@@ -59,9 +59,9 @@ set of keys.
 
 ## Graphics settings
 
-- **Year 1999** (default) – few pixels, flat polygons and dithered 16-bit colour
+- **Year 1999** – few pixels, flat polygons and dithered 16-bit colour
 - **Fancy** – full resolution with shadows
-- **Light** – for computers without a proper graphics card
+- **Light** (default) – no shadows, runs also without a proper graphics card
 
 The offers are read aloud when the system has an English voice.
 
