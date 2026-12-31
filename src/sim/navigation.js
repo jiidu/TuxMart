@@ -16,8 +16,8 @@ export function nearestTargets(floor, position, targetGroups) {
 }
 
 /** The farthest point on the shortest route that can be reached in a straight line. */
-export function nextWaypoint(floor, position, targets) {
-  const distances = floor.distancesTo(targets);
+export function nextWaypoint(floor, position, targets, options) {
+  const distances = floor.distancesTo(targets, options);
   let { column, row } = floor.toTile(position.x, position.z);
   let waypoint = floor.centre(column, row);
   for (let step = 0; step < LOOK_AHEAD_TILES; step += 1) {

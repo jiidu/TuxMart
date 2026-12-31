@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ball, box, cylinder, glow, group, merged, paint, ring, turned } from './primitives.js';
 import { createCharacter } from './characters/index.js';
+import { CartEffects } from './powerupEffects.js';
 import { createProduct } from './productModels.js';
 
 export const RACER_COLORS = [0xff5a3c, 0x19b5a5, 0xffc22e, 0x9a6bff];
@@ -71,7 +72,8 @@ export class RacerModel {
     this.person = createCharacter(racer.characterId);
     this.cart = createCart(RACER_COLORS[racer.id]);
     this.basket = new THREE.Group();
-    this.cart.add(this.basket);
+    this.effects = new CartEffects();
+    this.cart.add(this.basket, this.effects.object);
     this.carried = new THREE.Group();
     this.carried.position.set(0, 1.25, -0.5);
     this.person.object.add(this.carried);
@@ -115,6 +117,7 @@ export class RacerModel {
     this.stars.visible = isStunned;
     this.stars.rotation.y = time * 6;
     person.object.rotation.z = isStunned ? Math.sin(time * 18) * 0.14 : 0;
+    this.effects.update(racer, time);
     this.updateProducts();
   }
 

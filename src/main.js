@@ -70,7 +70,8 @@ class Game {
   }
 
   /** The mall behind the menu, drawn with the graphics that are being chosen. */
-  showStage({ characterIds, graphics: graphicsId }) {
+  showStage({ characterIds, graphics: graphicsId, hasMusic, hasEffects }) {
+    this.sound.setEnabled({ music: hasMusic, effects: hasEffects });
     const graphics = GRAPHICS.find(({ id }) => id === graphicsId);
     if (this.stage?.graphics !== graphics) {
       this.closeStage();

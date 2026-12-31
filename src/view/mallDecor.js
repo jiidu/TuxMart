@@ -5,7 +5,7 @@ import { TILE_SIZE } from '../sim/constants.js';
 import { shuffled } from '../sim/random.js';
 import { ball, box, canvasTexture, cylinder, group, merged, paint, sign } from './primitives.js';
 
-const ADVERT = { width: 4.4, height: 1.65, spacing: 14, middle: 4 };
+const ADVERT = { width: 4.4, height: 1.65, spacing: 14, middle: 3.4 };
 const ADVERT_COLORS = [
   ['#ffd23a', '#b3201c'],
   ['#1f8f8a', '#fff6df'],

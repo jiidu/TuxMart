@@ -6,17 +6,20 @@ import { RACER_COLORS } from '../view/racerModel.js';
 import { cssColor, element } from './dom.js';
 import { load, save } from './storage.js';
 
+const ON_OFF = [{ id: 'on' }, { id: 'off' }];
 const PLAYER_COUNTS = [{ id: '1' }, { id: '2' }];
 const DEFAULT_CHOICES = {
   players: '1',
   difficulty: 'easy',
   graphics: 'retro',
+  music: 'on',
+  effects: 'on',
   character0: 'tux',
   character1: 'ricky',
 };
 
 /**
- * `onPreview` is called with the chosen characters and graphics at first and after every change.
+ * `onPreview` is called with the chosen characters and settings at first and after every change.
  */
 export function createMenu(images, { onStart, onPreview }) {
   const { menu, difficulties, graphics } = TEXTS;
@@ -34,19 +37,20 @@ export function createMenu(images, { onStart, onPreview }) {
       element('div', { className: 'awning' }),
       element('h1', {}, 'TuxMart'),
       element('p', { className: 'tagline' }, menu.tagline),
-      element(
-        'div',
-        { className: 'menu-row' },
-        choiceGroup(menu.players, 'players', PLAYER_COUNTS, choices, nameOnly(menu.playerCounts)),
-        choiceGroup(menu.difficulty, 'difficulty', DIFFICULTIES, choices, nameOnly(difficulties)),
-      ),
+      choiceGroup(menu.players, 'players', PLAYER_COUNTS, choices, nameOnly(menu.playerCounts)),
       ...[0, 1].map((player) => characterPicker(player, choices, images, bios[player])),
       element('button', { type: 'submit', className: 'primary' }, menu.start),
       element(
         'footer',
         { className: 'menu-footer' },
-        controls(),
-        choiceGroup(menu.graphics, 'graphics', GRAPHICS, choices, nameOnly(graphics)),
+        sheet(
+          menu.settings,
+          choiceGroup(menu.difficulty, 'difficulty', DIFFICULTIES, choices, nameOnly(difficulties)),
+          choiceGroup(menu.graphics, 'graphics', GRAPHICS, choices, nameOnly(graphics)),
+          choiceGroup(menu.music, 'music', ON_OFF, choices, nameOnly(menu.onOff)),
+          choiceGroup(menu.effects, 'effects', ON_OFF, choices, nameOnly(menu.onOff)),
+        ),
+        sheet(menu.controls, ...controls()),
       ),
     ),
   );
@@ -60,7 +64,12 @@ export function createMenu(images, { onStart, onPreview }) {
       const { name, bio: story } = TEXTS.characters[choices[`character${player}`]];
       bio.replaceChildren(element('strong', {}, name), ` ${story}`);
     });
-    onPreview({ characterIds: chosenCharacters(), graphics: choices.graphics });
+    onPreview({
+      characterIds: chosenCharacters(),
+      graphics: choices.graphics,
+      hasMusic: choices.music === 'on',
+      hasEffects: choices.effects === 'on',
+    });
   };
   form.addEventListener('change', () => {
     update();
@@ -124,7 +133,17 @@ function choiceGroup(title, name, options, choices, render) {
   );
 }
 
-/** The game teaches its keys as it goes, so the full list stays folded. */
+/** A folded sheet; opening one closes the other. */
+function sheet(title, ...content) {
+  return element(
+    'details',
+    { className: 'sheet', name: 'sheet' },
+    element('summary', {}, title),
+    element('div', { className: 'sheet-content' }, ...content),
+  );
+}
+
+/** The game teaches its keys as it goes, so this list is only for looking them up. */
 function controls() {
   const { menu, keys, actions } = TEXTS;
   const cells = (tag, values) => values.map((value) => element(tag, {}, value));
@@ -132,20 +151,13 @@ function controls() {
     element('tr', {}, ...cells('td', [name, keys[0][action], keys[1][action]])),
   );
   const headings = [menu.controls, menu.player(1), menu.player(2)];
-  return element(
-    'details',
-    { className: 'controls' },
-    element('summary', {}, menu.controls),
+  return [
     element(
-      'div',
-      { className: 'controls-sheet' },
-      element(
-        'table',
-        {},
-        element('thead', {}, element('tr', {}, ...cells('th', headings))),
-        element('tbody', {}, ...rows),
-      ),
-      element('p', {}, menu.help),
+      'table',
+      {},
+      element('thead', {}, element('tr', {}, ...cells('th', headings))),
+      element('tbody', {}, ...rows),
     ),
-  );
+    element('p', {}, menu.help),
+  ];
 }

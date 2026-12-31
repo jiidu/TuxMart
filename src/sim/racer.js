@@ -1,5 +1,12 @@
 import { CHARACTER_BY_ID } from '../data/characters.js';
-import { CART_RADIUS, ESPRESSO, RIDES, SPRINT, WALKER_RADIUS } from './constants.js';
+import {
+  CART_RADIUS,
+  ESPRESSO,
+  MAGNET_SECONDS,
+  RIDES,
+  SPRINT,
+  WALKER_RADIUS,
+} from './constants.js';
 import { clamp } from './floor.js';
 import { turnBetween } from './navigation.js';
 
@@ -11,7 +18,7 @@ export const NO_INPUT = Object.freeze({
   toggleCart: false,
 });
 
-const TIMERS = ['espressoTimer', 'grabberTimer', 'stunTimer', 'immuneTimer', 'spillTimer'];
+const TIMERS = ['espressoTimer', 'magnetTimer', 'stunTimer', 'immuneTimer', 'spillTimer'];
 const COAST_DECELERATION = 6;
 const OVERSPEED_DECELERATION = 14;
 const REVERSE_SPEED_SHARE = 0.4;
@@ -21,9 +28,9 @@ const GRIP = 7;
 // Walking without a cart is quicker, which is the reward for leaving it behind.
 const ON_FOOT = { speed: 1.2, acceleration: 1.7, turning: 1.3 };
 
-// How well a computer driver keeps up: seconds of hesitation before each new goal, and how often
-// and for how long it heads somewhere else instead.
-export const SHARP_WITS = Object.freeze({ hesitation: 0, lostChance: 0, lostSeconds: 0 });
+// How well a computer driver knows the store: the shortest and longest time, in seconds, that it
+// strays around before it finds a new goal, and how often it then blunders into a ride.
+export const SHARP_WITS = Object.freeze({ strays: [0, 0], blunderChance: 0 });
 
 export function createRacer({ id, characterId, isHuman, pace = 1, wits = SHARP_WITS, start }) {
   const { speed, acceleration, handling, weight } = CHARACTER_BY_ID[characterId].stats;
@@ -45,7 +52,7 @@ export function createRacer({ id, characterId, isHuman, pace = 1, wits = SHARP_W
     stamina: 1,
     sprinting: false,
     espressoTimer: 0,
-    grabberTimer: 0,
+    magnetTimer: 0,
     stunTimer: 0,
     immuneTimer: 0,
     // Keeps one long crash from emptying the whole cart.
@@ -60,7 +67,7 @@ export function createRacer({ id, characterId, isHuman, pace = 1, wits = SHARP_W
     score: 0,
     finishTime: null,
     // Time spent standing in a checkout lane.
-    queueTime: 0,
+    isInLane: false,
   };
 }
 
@@ -173,4 +180,11 @@ function updateSprint(racer, input, dt) {
 function boostFactor(racer) {
   if (racer.espressoTimer > 0) return ESPRESSO.speedFactor;
   return racer.sprinting ? SPRINT.speedFactor : 1;
+}
+
+/** The power-up that is working right now, with the share of its time that is left, or null. */
+export function workingPowerup({ espressoTimer, magnetTimer }) {
+  if (espressoTimer > 0) return { id: 'espresso', share: espressoTimer / ESPRESSO.seconds };
+  if (magnetTimer > 0) return { id: 'magnet', share: magnetTimer / MAGNET_SECONDS };
+  return null;
 }

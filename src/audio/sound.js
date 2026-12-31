@@ -9,6 +9,7 @@ export class Sound {
   constructor() {
     this.context = null;
     this.isMuted = false;
+    this.enabled = { music: true, effects: true };
   }
 
   /** Browsers only allow audio after a click or key press, so this is called from one. */
@@ -20,17 +21,26 @@ export class Sound {
     this.context = new AudioContext();
     this.master = this.context.createGain();
     this.master.connect(this.context.destination);
-    this.effects = this.createBus(VOLUME.effects);
+    this.effects = this.createBus();
     this.noise = createNoise(this.context);
-    this.music = new Music(this.context, this.createBus(VOLUME.music), this.noise);
+    this.musicBus = this.createBus();
+    this.music = new Music(this.context, this.musicBus, this.noise);
+    this.setEnabled(this.enabled);
     this.setMuted(this.isMuted);
   }
 
-  createBus(volume) {
+  createBus() {
     const bus = this.context.createGain();
-    bus.gain.value = volume;
     bus.connect(this.master);
     return bus;
+  }
+
+  /** Turns the music and the effects, including the announcements, on or off for good. */
+  setEnabled(enabled) {
+    this.enabled = enabled;
+    if (!this.context) return;
+    this.musicBus.gain.value = enabled.music ? VOLUME.music : 0;
+    this.effects.gain.value = enabled.effects ? VOLUME.effects : 0;
   }
 
   setMuted(isMuted) {
@@ -45,7 +55,7 @@ export class Sound {
 
   /** Reads a line over the store loudspeaker, if the system has an English voice. */
   announce(text) {
-    if (this.isMuted) return;
+    if (this.isMuted || !this.enabled.effects) return;
     const chimeSeconds = 0.9;
     this.melody([659, 523, 784], 0.25, { length: 0.6, type: 'sine', volume: 0.2 });
     const voice = window.speechSynthesis
@@ -147,7 +157,7 @@ export class Sound {
         this.thud({ frequency: 1800, length: 1.6, volume: 0.3 });
         this.tone(140, { slideTo: 900, length: 1.4, type: 'sawtooth', volume: 0.1 });
       },
-      catapult: () => {
+      trapdoor: () => {
         this.thud({ frequency: 400, length: 0.3 });
         this.tone(180, { slideTo: 1100, length: 0.7, type: 'sine' });
       },
@@ -163,7 +173,7 @@ export class Sound {
         ),
       soap: () => this.tone(700, { slideTo: 250, length: 0.3, type: 'sine' }),
       espresso: () => this.tone(200, { slideTo: 900, length: 0.5, type: 'sawtooth', volume: 0.15 }),
-      grabber: () => this.melody([440, 660], 0.08, { length: 0.1, type: 'square', volume: 0.12 }),
+      magnet: () => this.melody([440, 660], 0.08, { length: 0.1, type: 'square', volume: 0.12 }),
     };
     reactions[powerupId]();
   }

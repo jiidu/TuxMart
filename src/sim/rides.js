@@ -13,6 +13,8 @@ export function createRide(floor, { kind, from, to, tubeHeight }, index) {
   return {
     index,
     kind,
+    // Known to those who have found it, but not marked anywhere.
+    isSecret: kind === 'trapdoor',
     start,
     end,
     seconds,
@@ -46,7 +48,7 @@ function tubePath(start, end, tubeHeight) {
 }
 
 function arcPath(start, end) {
-  const { apex } = RIDES.catapult;
+  const { apex } = RIDES.trapdoor;
   const positionAt = (share) => {
     const position = between(start, end, share);
     // A parabola that is zero at both ends and reaches `apex` halfway.

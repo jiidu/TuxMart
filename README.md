@@ -6,8 +6,9 @@ one or two players, played in the browser.
 ![Tux wins a pineapple in the mall and stars in its advert](docs/screenshot.webp)
 
 - A four-storey mall with escalators and fountains
-- Eight departments to find by their signs, colours and giant products
-- Shortcuts through the air: central vacuum tubes and catapults
+- Eight departments, each a world of its own from a jungle to outer space, with signs to find them
+- Four power-ups: turbo espresso, soap slick, mega magnet and foghorn
+- Shortcuts through the air: central vacuum tubes, and trapdoors for those who find them
 - Forty products from invented brands, each with its own advert starring your character
 - Four characters: Tux, Ricky Rocket, Max Muscle and Birgitta Book
 - Computer drivers who do not always know where they are going
@@ -39,9 +40,6 @@ npm run preview  # serves the production build
 1. A product and its department are announced. Everybody follows the signs and races to it, and the first one there gets its price as points.
 2. After a short break the next one is announced, ten in all.
 3. Then the checkouts call: whoever is late is disqualified. The most points win.
-
-You can also check out early by waiting in a checkout lane for a moment. That secures your points,
-but you will not get any more.
 
 A hard crash can spill products, and their points, out of your cart. So can a rival who runs into
 it, even while it is parked. Leave the cart, fetch them on foot and throw them back in, before

@@ -62,7 +62,7 @@ export class BargainRules {
   }
 
   step(dt) {
-    this.match.racers.forEach((racer) => this.checkOut(racer, dt));
+    this.match.racers.forEach((racer) => this.checkOut(racer));
     if (this.isCheckoutOpen) return;
     if (this.offer) {
       this.offer.secondsLeft -= dt;
@@ -93,19 +93,17 @@ export class BargainRules {
     this.pause = BARGAIN.pauseSeconds;
   }
 
-  /** Leaving early secures the points, but takes a moment so that nobody does it by accident. */
-  checkOut(racer, dt) {
+  /** The checkouts stay closed until the last offer, so that nobody ends their game by accident. */
+  checkOut(racer) {
     if (racer.finishTime !== null) return;
     const { floor, racers, time } = this.match;
-    const isInLane = !racer.parkedCart && !racer.ride && floor.symbolAt(racer.x, racer.z) === 'X';
-    const canLeave = this.isCheckoutOpen || racer.basket.length > 0;
-    if (!isInLane || !canLeave) {
-      racer.queueTime = 0;
+    const wasInLane = racer.isInLane;
+    racer.isInLane = !racer.parkedCart && !racer.ride && floor.symbolAt(racer.x, racer.z) === 'X';
+    if (!racer.isInLane) return;
+    if (!this.isCheckoutOpen) {
+      if (!wasInLane) this.match.emit('checkoutClosed', { racer });
       return;
     }
-    if (racer.queueTime === 0 && !this.isCheckoutOpen) this.match.emit('queueing', { racer });
-    racer.queueTime += dt;
-    if (!this.isCheckoutOpen && racer.queueTime < BARGAIN.earlyCheckoutSeconds) return;
     racer.finishTime = time;
     const place = racers.filter((other) => other.finishTime !== null).length;
     this.match.emit('finish', { racer, place });

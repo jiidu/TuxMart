@@ -20,6 +20,10 @@ async function choose(page, ...names) {
   }
 }
 
+async function openSettings(page) {
+  await page.getByText('Settings').click();
+}
+
 async function start(page) {
   await page.getByRole('button', { name: 'Go shopping!' }).click();
   await expect(page.locator('.hud')).toBeVisible();
@@ -27,7 +31,8 @@ async function start(page) {
 
 for (const graphics of ['Year 1999', 'Fancy', 'Light']) {
   test(`${graphics}: a match runs from the menu to the receipt and back`, async ({ page }) => {
-    await page.goto('/?demo&speed=40');
+    await page.goto('/?demo&speed=80');
+    await openSettings(page);
     await choose(page, graphics);
     await start(page);
     await expect(page.locator('.banner')).toContainText('points!', { timeout: 60_000 });
@@ -41,7 +46,9 @@ for (const graphics of ['Year 1999', 'Fancy', 'Light']) {
 test('two players get their own characters, screens and keys', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.player-1')).toBeHidden();
-  await choose(page, 'Two', 'Light');
+  await choose(page, 'Two');
+  await openSettings(page);
+  await choose(page, 'Light');
   await page.locator('.player-1 .choice', { hasText: 'Birgitta' }).click();
   await expect(page.locator('.player-1 .bio')).toContainText('Birgitta Book');
   await start(page);
@@ -52,6 +59,7 @@ test('two players get their own characters, screens and keys', async ({ page }) 
 
 test('keys drive the cart, tips change, and Escape pauses and resumes', async ({ page }) => {
   await page.goto('/');
+  await openSettings(page);
   await choose(page, 'Light');
   await start(page);
   await expect(page.locator('.countdown')).toHaveText('Go!', { timeout: 60_000 });
@@ -76,10 +84,12 @@ test('keys drive the cart, tips change, and Escape pauses and resumes', async ({
 
 test('choices are remembered, and unknown ones do no harm', async ({ page }) => {
   await page.goto('/');
-  await choose(page, 'Max', 'Fierce');
+  await choose(page, 'Max');
+  await openSettings(page);
+  await choose(page, 'Fierce');
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Max' }).first()).toBeChecked();
-  await expect(page.getByRole('radio', { name: 'Fierce' })).toBeChecked();
+  await expect(page.locator('input[value=hard]')).toBeChecked();
   await page.evaluate(() =>
     localStorage.setItem('tuxmart', JSON.stringify({ choices: { character0: 'raija' } })),
   );
@@ -95,8 +105,12 @@ test('arrow keys work in the menu, also after a game', async ({ page }) => {
   await expect(checked('character0')).toHaveValue('ricky');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowRight');
-  await expect(checked('difficulty')).toHaveValue('normal');
+  await expect(checked('players')).toHaveValue('2');
+  await page.keyboard.press('ArrowRight');
 
+  await openSettings(page);
+  await page.keyboard.press('ArrowDown');
+  await expect(checked('difficulty')).toBeFocused();
   await choose(page, 'Light');
   await start(page);
   await page.keyboard.press('Escape');

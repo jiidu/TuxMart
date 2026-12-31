@@ -18,11 +18,17 @@ const TUBE_RADIUS = 1.15;
 const MOUTH_HEIGHT = 2.7;
 const HOOP_SPACING = 4;
 const VACUUM_COLOR = 0xe0453a;
-const ARM = { rest: -0.12, thrown: 1.25, returnSeconds: 1.4 };
+const HATCH = {
+  size: 2.1,
+  openAngle: 1.9,
+  closingSeconds: 1.6,
+  frameWidth: 0.22,
+  stripes: 9,
+};
 
 /** The visible parts of a ride. Both kinds have object, launch() and update(dt). */
 export function createRideModel(ride) {
-  return ride.kind === 'vacuum' ? new VacuumModel(ride) : new CatapultModel(ride);
+  return ride.kind === 'vacuum' ? new VacuumModel(ride) : new TrapdoorModel(ride);
 }
 
 /** A glass pipe of the central vacuum cleaner, with a nozzle at the start. */
@@ -131,58 +137,68 @@ function createVacuumSign({ x, z, height }) {
   return board;
 }
 
-/** A sprung plate that swings up, and a painted target where the racer comes down. */
-class CatapultModel {
-  constructor({ start, end, heading }) {
-    this.angle = ARM.rest;
-    this.arm = createArm();
-    const base = merged(
-      group(
-        cylinder(1.2, 1.25, 0.06, 0x2b3140, [0, 0.03, 0], 28),
-        ...[-1, 1].map((x) => box([0.16, 0.5, 0.5], 0x8a5a3a, [x * 0.95, 0.28, -0.95])),
-        turned(cylinder(0.07, 0.07, 2, 0x8a939c, [0, 0.4, -0.95]), [0, 0, Math.PI / 2]),
-      ),
-    );
-    const machine = group(base, this.arm);
-    machine.position.set(start.x, start.height, start.z);
-    machine.rotation.y = heading;
-    this.object = group(machine, createTarget(end));
+/**
+ * Closed, it is a steel hatch in the floor with a striped frame. When somebody steps on it, two flaps fly open and a
+ * spring pops up.
+ */
+class TrapdoorModel {
+  constructor({ start, heading }) {
+    this.openness = 0;
+    this.flaps = [-1, 1].map((side) => createFlap(side));
+    this.spring = createSpring();
+    const pit = box([HATCH.size, 0.02, HATCH.size], 0x14161c, [0, 0.02, 0], 0);
+    this.works = group(pit, this.spring);
+    this.object = group(createFrame(), this.works, ...this.flaps);
+    this.object.position.set(start.x, start.height, start.z);
+    this.object.rotation.y = heading;
     this.update(0);
   }
 
   launch() {
-    this.angle = ARM.thrown;
+    this.openness = 1;
   }
 
   update(dt) {
-    const step = ((ARM.thrown - ARM.rest) / ARM.returnSeconds) * dt;
-    this.angle = Math.max(ARM.rest, this.angle - step);
-    this.arm.rotation.x = -this.angle;
+    this.openness = Math.max(0, this.openness - dt / HATCH.closingSeconds);
+    this.works.visible = this.openness > 0;
+    // Stays wide open for a moment before it closes.
+    const share = Math.min(1, this.openness * 1.6);
+    this.flaps.forEach((flap, index) => {
+      flap.rotation.z = (index === 0 ? 1 : -1) * share * HATCH.openAngle;
+    });
+    this.spring.scale.y = Math.max(0.05, share);
   }
 }
 
-/** Hinged at its front edge, so its origin is on the axle. */
-function createArm() {
-  const arm = merged(
-    group(
-      box([1.5, 0.1, 1.7], 0xffc22e, [0, 0, 0.9]),
-      ...[0.45, 0.95, 1.45].map((z) => box([0.9, 0.04, 0.16], 0xd23b2f, [0, 0.06, z])),
-      box([1.5, 0.22, 0.08], 0xd23b2f, [0, 0.1, 1.72]),
-    ),
-  );
-  arm.position.set(0, 0.4, -0.95);
-  return arm;
+/** Yellow and black warning stripes around the flaps. They lie flat on the floor. */
+function createFrame() {
+  const { size, frameWidth, stripes } = HATCH;
+  const middle = (size + frameWidth) / 2;
+  const length = (size + frameWidth * 2) / stripes;
+  const pieces = Array.from({ length: stripes }, (_, index) => {
+    const along = (index - (stripes - 1) / 2) * length;
+    const color = index % 2 === 0 ? 0xffc22e : 0x22262b;
+    return [-middle, middle].flatMap((across) => [
+      box([length, 0.03, frameWidth], color, [along, 0.015, across], 0),
+      box([frameWidth, 0.028, length], color, [across, 0.014, along], 0),
+    ]);
+  });
+  const frame = merged(group(...pieces.flat()));
+  frame.children.forEach((part) => (part.castShadow = false));
+  return frame;
 }
 
-function createTarget({ x, z, height }) {
-  const discs = [
-    [1.15, 0xd23b2f],
-    [0.8, 0xffffff],
-    [0.42, 0xd23b2f],
-  ].map(([radius, color], index) =>
-    cylinder(radius, radius, 0.02, color, [0, 0.02 + index * 0.012, 0], 28),
+/** Hinged at its outer edge, so its origin is there. */
+function createFlap(side) {
+  const width = HATCH.size / 2;
+  const flap = group(box([width, 0.07, HATCH.size], 0x9aa5ae, [(-side * width) / 2, 0.04, 0], 0));
+  flap.position.x = side * width;
+  return flap;
+}
+
+function createSpring() {
+  const coils = [0.15, 0.4, 0.65, 0.9].map((y) =>
+    turned(ring(0.38, 0.05, 0x8a939c, [0, y, 0]), [Math.PI / 2, 0, 0]),
   );
-  const target = merged(group(...discs));
-  target.position.set(x, height, z);
-  return target;
+  return merged(group(...coils, cylinder(0.6, 0.6, 0.1, 0xd23b2f, [0, 1.1, 0], 24)));
 }

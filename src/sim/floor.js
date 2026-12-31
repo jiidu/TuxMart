@@ -176,19 +176,24 @@ export class Floor {
     return this.displays.find((display) => display.productId === productId);
   }
 
-  /** Walking distance in tiles from every tile to the nearest target tile. */
-  distancesTo(targets) {
-    const key = targets.map(({ column, row }) => `${column},${row}`).join(';');
+  /**
+   * Walking distance in tiles from every tile to the nearest target tile. Signs leave the secret
+   * rides out of their routes.
+   */
+  distancesTo(targets, { useSecrets = true } = {}) {
+    const places = targets.map(({ column, row }) => `${column},${row}`).join(';');
+    const key = `${places}|${useSecrets}`;
     if (!this.distanceFields.has(key)) {
-      this.distanceFields.set(key, this.floodFill(targets));
+      this.distanceFields.set(key, this.floodFill(targets, useSecrets));
     }
     return this.distanceFields.get(key);
   }
 
-  floodFill(targets) {
+  floodFill(targets, useSecrets) {
     const distances = new Float32Array(this.rows * this.columns).fill(Infinity);
     const queue = targets.map(({ column, row }) => ({ column, row }));
     queue.forEach(({ column, row }) => (distances[row * this.columns + column] = 0));
+    const rides = this.rides.filter(({ isSecret }) => useSecrets || !isSecret);
     const reach = (column, row, distance) => {
       const index = row * this.columns + column;
       if (distances[index] <= distance) return;
@@ -203,7 +208,7 @@ export class Floor {
         if (this.rideFrom(column + dx, row + dz)) continue;
         reach(column + dx, row + dz, distance + this.stepCost(column + dx, row + dz, -dz));
       }
-      for (const { start, end, costInTiles } of this.rides) {
+      for (const { start, end, costInTiles } of rides) {
         if (end.column !== column || end.row !== row) continue;
         reach(start.column, start.row, distance + costInTiles);
       }

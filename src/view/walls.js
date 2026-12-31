@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { DEPARTMENT_BY_ID } from '../data/departments.js';
 import { TEXTS } from '../data/texts.js';
 import { TILE_SIZE } from '../sim/constants.js';
-import { canvasTexture } from './primitives.js';
+import { MURAL, MURALS } from './murals.js';
+import { canvasTexture, paint } from './primitives.js';
 import { cssColorOf } from './signage.js';
 
 const STOREY_HEIGHT = 3;
@@ -11,13 +12,17 @@ const PIXELS_PER_METRE = 100;
 // What stands along the walls, one after another.
 const FIXTURES = ['fridge', 'fridge', 'plain', 'door', 'plain', 'fridge', 'notices', 'plain'];
 const BAND = { height: 0.62, middle: 2.55, repeat: 10 };
+const BAND_ABOVE_MURAL = MURAL.height - BAND.height / 2;
+// Above 1 the walls look lit even where the sun does not reach.
+const BRIGHTNESS = 1.15;
 const PLASTER = '#f1ebdc';
 const FRAME = '#8b949c';
 const GOODS = ['#d9483b', '#f0b93c', '#3f9a8f', '#4f77c4', '#ece5d2', '#87b551'];
 
 /**
- * The inside of a supermarket: painted panels, and along the floor fridges, notice boards and staff
- * doors. A band above them carries the colour and the name of the department.
+ * The inside of a supermarket. The outer walls are painted with the world of each department, and
+ * the lower ones between the storeys have fridges, notice boards and staff doors. A band carries
+ * the colour and the name of the department.
  */
 export class Walls {
   constructor(floor) {
@@ -33,6 +38,7 @@ export class Walls {
       }),
     );
     this.bands = new Map();
+    this.murals = new Map();
   }
 
   /** Everything between the floor and `top` around the whole store, seen from inside. */
@@ -41,10 +47,20 @@ export class Walls {
     const across = range(1, columns - 2);
     const along = range(1, rows - 2);
     return [
-      ...this.createSide({ tiles: across.map((c) => [c, 1]), face: [0, -1], top }),
-      ...this.createSide({ tiles: across.map((c) => [c, rows - 2]), face: [0, 1], top }),
-      ...this.createSide({ tiles: along.map((r) => [1, r]), face: [-1, 0], top }),
-      ...this.createSide({ tiles: along.map((r) => [columns - 2, r]), face: [1, 0], top }),
+      ...this.createSide({ tiles: across.map((c) => [c, 1]), face: [0, -1], top, isOuter: true }),
+      ...this.createSide({
+        tiles: across.map((c) => [c, rows - 2]),
+        face: [0, 1],
+        top,
+        isOuter: true,
+      }),
+      ...this.createSide({ tiles: along.map((r) => [1, r]), face: [-1, 0], top, isOuter: true }),
+      ...this.createSide({
+        tiles: along.map((r) => [columns - 2, r]),
+        face: [1, 0],
+        top,
+        isOuter: true,
+      }),
     ];
   }
 
@@ -62,7 +78,7 @@ export class Walls {
   }
 
   /** `tiles` run along the wall on the side it is seen from; `face` points at the wall. */
-  createSide({ tiles, face: [dx, dz], top }) {
+  createSide({ tiles, face: [dx, dz], top, isOuter = false }) {
     const runs = this.findRuns(tiles, top);
     return runs.flatMap(({ from, to, base, departmentId, hasFixtures }) => {
       const [start, end] = [from, to].map(([column, row]) => this.floor.centre(column, row));
@@ -74,16 +90,45 @@ export class Walls {
         turn,
         width,
       });
-      const faces = [wallFace(this.plaster, { ...at(0.01), bottom: base, height: top - base })];
+      if (isOuter) return this.createMural({ at, base, top, departmentId });
+      const plasterFrom = hasFixtures ? base + STOREY_HEIGHT : base;
+      const faces = [];
+      if (plasterFrom < top) {
+        const size = { bottom: plasterFrom, height: top - plasterFrom };
+        faces.push(wallFace(this.plaster, { ...at(0.01), ...size }));
+      }
       if (!hasFixtures) return faces;
       faces.push(wallFace(this.fixtures, { ...at(0.04), bottom: base, height: STOREY_HEIGHT }));
       if (departmentId) {
-        const { middle, height } = BAND;
-        const bottom = base + middle - height / 2;
-        faces.push(wallFace(this.bandOf(departmentId), { ...at(0.07), bottom, height }));
+        const bottom = base + BAND.middle - BAND.height / 2;
+        const size = { bottom, height: BAND.height };
+        faces.push(wallFace(this.bandOf(departmentId), { ...at(0.07), ...size }));
       }
       return faces;
     });
+  }
+
+  /** The painting, with the band along its top, and plain colour from there on. */
+  createMural({ at, base, top, departmentId }) {
+    const band = { bottom: base + BAND_ABOVE_MURAL - BAND.height / 2, height: BAND.height };
+    const faces = [
+      wallFace(this.muralOf(departmentId), { ...at(0.01), bottom: base, height: MURAL.height }),
+      wallFace(this.bandOf(departmentId), { ...at(0.04), ...band }),
+    ];
+    const bottom = base + MURAL.height;
+    if (bottom < top) {
+      const size = { bottom, height: top - bottom };
+      faces.push(wallFace(paint(MURALS[departmentId].above), { ...at(0.01), ...size }));
+    }
+    return faces;
+  }
+
+  muralOf(departmentId) {
+    if (!this.murals.has(departmentId)) {
+      const material = wallMaterial(MURAL.width, MURALS[departmentId].paint, MURAL.height);
+      this.murals.set(departmentId, material);
+    }
+    return this.murals.get(departmentId);
   }
 
   /** Splits a wall where the floor in front of it or its department changes. */
@@ -147,20 +192,18 @@ function wallMaterial(width, draw, height = STOREY_HEIGHT) {
   texture.wrapT = THREE.RepeatWrapping;
   // How many metres one repeat covers; read by wallFace.
   texture.userData = { width, height };
-  return new THREE.MeshStandardMaterial({
-    map: texture,
-    roughness: 0.8,
-    emissive: 0xffffff,
-    emissiveMap: texture,
-    emissiveIntensity: 0.16,
-  });
+  // Walls fill much of the picture, so each pixel of them has to be cheap.
+  texture.anisotropy = 2;
+  const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.8 });
+  material.color.setScalar(BRIGHTNESS);
+  return material;
 }
 
 /** An upright stretch of wall. With `turn` 0 it faces south. */
 function wallFace(material, { x, z, turn, width, bottom, height }) {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
   const { uv } = face.geometry.attributes;
-  const repeat = material.map.userData;
+  const repeat = material.map?.userData ?? { width, height };
   for (let index = 0; index < uv.count; index += 1) {
     uv.setXY(
       index,

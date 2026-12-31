@@ -18,13 +18,13 @@ export function cssColorOf(color) {
   return `#${new THREE.Color(color).getHexString()}`;
 }
 
-/** A board that can be read from both sides; `textWidth` leaves room at its right end. */
-function createBoard(text, { width, height, color, textWidth = width }) {
-  const options = { width: textWidth, height, background: cssColorOf(color), color: WHITE };
+/** A board that can be read from both sides. */
+function createBoard(text, { width, height, color }) {
+  const options = { width, height, background: cssColorOf(color), color: WHITE };
   const front = sign(text, options);
-  front.position.set((textWidth - width) / 2, 0, 0.05);
+  front.position.z = 0.05;
   const back = sign(text, options);
-  back.position.set((textWidth - width) / 2, 0, -0.05);
+  back.position.z = -0.05;
   back.rotation.y = Math.PI;
   return group(front, back, box([width + 0.06, height + 0.06, 0.08], color, [0, 0, 0], 0));
 }
@@ -44,14 +44,13 @@ export class Signpost {
       })),
       { name: TEXTS.signs.checkout, color: CHECKOUT_COLOR, targets: floor.finishTiles },
     ];
-    this.rows = places.map(({ name, color, targets }, index) => {
+    this.rows = places.map(({ targets }, index) => {
       const arrow = createArrowDisc();
-      arrow.position.set(ROW.width / 2 - ROW.height / 2, 0, 0.06);
-      const row = group(createBoard(name, { ...ROW, color, textWidth: ROW.width - 0.6 }), arrow);
-      row.position.set(0, ROW.lowest + index * ROW.spacing, 0.12);
-      return { object: row, arrow, direction: directionFrom(floor, post, targets) };
+      const y = ROW.lowest + index * ROW.spacing;
+      arrow.position.set(ROW.width / 2 - ROW.height / 2, y, 0.18);
+      return { arrow, direction: directionFrom(floor, post, targets) };
     });
-    this.boards = group(...this.rows.map(({ object }) => object));
+    this.boards = group(createDirectory(places), ...this.rows.map(({ arrow }) => arrow));
     const height = ROW.lowest + places.length * ROW.spacing;
     const stand = merged(
       group(
@@ -81,6 +80,36 @@ export class Signpost {
   }
 }
 
+/** All the names on one board, the first one lowest. */
+function createDirectory(places) {
+  const height = places.length * ROW.spacing;
+  const pixelsPerMetre = 110;
+  const size = [ROW.width * pixelsPerMetre, height * pixelsPerMetre];
+  const texture = canvasTexture(...size, (pen) => {
+    pen.scale(pixelsPerMetre, pixelsPerMetre);
+    pen.fillStyle = '#f7f3e8';
+    pen.fillRect(0, 0, ROW.width, height);
+    pen.textBaseline = 'middle';
+    pen.font = '900 0.36px "Arial Narrow", Arial, sans-serif';
+    places.forEach(({ name, color }, index) => {
+      const top = height - (index + 1) * ROW.spacing + (ROW.spacing - ROW.height) / 2;
+      pen.fillStyle = cssColorOf(color);
+      pen.fillRect(0.04, top, ROW.width - 0.08, ROW.height);
+      pen.fillStyle = WHITE;
+      pen.fillText(name, 0.18, top + ROW.height * 0.54, ROW.width - 0.85);
+    });
+  });
+  const material = new THREE.MeshStandardMaterial({
+    map: texture,
+    emissive: 0xffffff,
+    emissiveMap: texture,
+    emissiveIntensity: 0.35,
+  });
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(ROW.width, height), material);
+  board.position.set(0, ROW.lowest + (height - ROW.spacing) / 2, 0.15);
+  return board;
+}
+
 let arrowMaterial = null;
 
 /** A white disc with an arrow that points up until it is turned. */
@@ -104,20 +133,24 @@ function createArrowDisc() {
   return new THREE.Mesh(new THREE.CircleGeometry(ROW.height * 0.46, 20), arrowMaterial);
 }
 
+// Signs do not give away the secret rides.
+export const SIGNED_ROUTES = { useSecrets: false };
+
 /** The direction in which the shortest route from a signpost to the nearest target starts. */
 export function directionFrom(floor, post, targets) {
+  const distances = floor.distancesTo(targets, SIGNED_ROUTES);
   const exits = floor.openSides(post.column, post.row).map(([dx, dz]) => {
-    const exit = floor.centre(post.column + dx, post.row + dz);
-    return { ...exit, distance: floor.walkingDistance(exit.x, exit.z, targets) };
+    const [column, row] = [post.column + dx, post.row + dz];
+    return { ...floor.centre(column, row), distance: distances[row * floor.columns + column] };
   });
   const nearest = exits.reduce((best, exit) => (exit.distance < best.distance ? exit : best));
-  const waypoint = nextWaypoint(floor, nearest, targets);
+  const waypoint = nextWaypoint(floor, nearest, targets, SIGNED_ROUTES);
   const direction = new THREE.Vector3(waypoint.x - post.x, 0, waypoint.z - post.z);
   return direction.normalize();
 }
 
-/** The name of the department above every larger block of shelves. */
-export function createDepartmentSigns(floor, shelfHeight) {
+/** The name of the department above every larger block of shelves that has nothing else on it. */
+export function createDepartmentSigns(floor, shelfHeight, centrepieceSpots) {
   const reach = 2.4;
   const isClear = ({ x, z }) =>
     floor.displays.every((display) => Math.hypot(display.x - x, display.z - z) > reach);
@@ -125,6 +158,7 @@ export function createDepartmentSigns(floor, shelfHeight) {
     .findShelfBlocks()
     .filter(({ columns }) => columns >= SMALLEST_SIGNED_BLOCK)
     .filter((block) => isClear(block) && !hasLandmark(floor, block))
+    .filter(({ x, z }) => !centrepieceSpots.some((spot) => spot.x === x && spot.z === z))
     .map(({ x, z, column, row }) => {
       const { id } = floor.departmentAt(column, row);
       const board = createBoard(TEXTS.departments[id], {

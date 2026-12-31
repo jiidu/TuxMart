@@ -11,7 +11,6 @@ export const MALL = {
     floor: ['#f1ebe0', '#d8d3e6'],
     wall: 0x3b6ea5,
     trim: 0xfdf6e3,
-    shelf: 0x9a7bb0,
     sky: 0xbfe3f5,
     sun: 2.4,
     ambient: 1.6,
@@ -29,10 +28,10 @@ export const MALL = {
   ],
   // Four storeys around an atrium; only the north and the wings are above the ground.
   platforms: [
-    { columns: [0, 39], rows: [0, 6], height: 9, tiles: ['#f6e6cf', '#e3bf98'] },
-    { columns: [0, 39], rows: [7, 14], height: 6, tiles: ['#e6f0e4', '#b9d6c3'] },
-    { columns: [0, 12], rows: [15, 24], height: 3, tiles: ['#fbeceb', '#efc4c0'] },
-    { columns: [27, 39], rows: [15, 24], height: 3, tiles: ['#fbeceb', '#efc4c0'] },
+    { columns: [0, 39], rows: [0, 6], height: 9 },
+    { columns: [0, 39], rows: [7, 14], height: 6 },
+    { columns: [0, 12], rows: [15, 24], height: 3 },
+    { columns: [27, 39], rows: [15, 24], height: 3 },
   ],
   ramps: [
     { columns: [6, 7], rows: [7, 10], north: 9, south: 6 },
@@ -42,12 +41,18 @@ export const MALL = {
     { columns: [8, 9], rows: [25, 28], north: 3, south: 0 },
     { columns: [30, 31], rows: [25, 28], north: 3, south: 0 },
   ],
-  // The pipes of the central vacuum cleaner and the catapults. Each goes one way only.
+  // The pipes of the central vacuum cleaner, and trapdoors that throw whoever steps on them. Each
+  // goes one way only. Trapdoors are secret: neither the map nor the signs mention them.
   rides: [
     { kind: 'vacuum', from: [14, 16], to: [35, 5], tubeHeight: 14 },
     { kind: 'vacuum', from: [28, 23], to: [10, 23], tubeHeight: 8 },
-    { kind: 'catapult', from: [20, 25], to: [20, 11] },
-    { kind: 'catapult', from: [25, 5], to: [25, 28] },
+    { kind: 'trapdoor', from: [20, 25], to: [20, 11] },
+    { kind: 'trapdoor', from: [25, 5], to: [25, 28] },
+    { kind: 'trapdoor', from: [12, 29], to: [34, 11] },
+    { kind: 'trapdoor', from: [36, 23], to: [18, 2] },
+    { kind: 'trapdoor', from: [2, 23], to: [35, 29] },
+    { kind: 'trapdoor', from: [22, 12], to: [17, 29] },
+    { kind: 'trapdoor', from: [15, 2], to: [33, 23] },
   ],
   // Strings of flags across the atrium, and the circle flown by the airship.
   bunting: [

@@ -14,7 +14,7 @@ const TILE_COLORS = {
 };
 const FLOOR_COLOR = '#f7f0dc';
 const BELT_COLOR = '#c9c2b0';
-const RIDE_COLORS = { vacuum: '#e0453a', catapult: '#9a5bd6' };
+const RIDE_COLOR = '#e0453a';
 
 /** A small map with the departments in their colours, the racers and whatever lies on the floor. */
 export class Minimap {
@@ -39,15 +39,17 @@ export class Minimap {
       pen.fillStyle = shelfColor || (TILE_COLORS[tile] ?? (isBelt ? BELT_COLOR : FLOOR_COLOR));
       pen.fillRect(column * TILE_PIXELS, row * TILE_PIXELS, TILE_PIXELS, TILE_PIXELS);
     });
-    this.match.floor.rides.forEach((ride) => this.drawRide(pen, ride));
+    this.match.floor.rides
+      .filter(({ isSecret }) => !isSecret)
+      .forEach((ride) => this.drawRide(pen, ride));
   }
 
   /** A dashed line from a square, where the ride starts, to a ring, where it ends. */
-  drawRide(pen, { kind, start, end }) {
+  drawRide(pen, { start, end }) {
     const scale = this.pixelsPerMetre;
     const [startX, startY, endX, endY] = [start.x, start.z, end.x, end.z].map((v) => v * scale);
-    pen.strokeStyle = RIDE_COLORS[kind];
-    pen.fillStyle = RIDE_COLORS[kind];
+    pen.strokeStyle = RIDE_COLOR;
+    pen.fillStyle = RIDE_COLOR;
     pen.lineWidth = 3;
     pen.setLineDash([7, 5]);
     pen.beginPath();

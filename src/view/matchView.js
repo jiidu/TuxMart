@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import { POWERUPS } from '../data/powerups.js';
 import { TILE_SIZE } from '../sim/constants.js';
 import { clamp } from '../sim/floor.js';
 import { Guide } from './guide.js';
 import { Particles } from './particles.js';
 import { createProduct } from './productModels.js';
-import { createPowerupBox, createPuddle, createRobot } from './propModels.js';
-import { RACER_COLORS, RacerModel } from './racerModel.js';
+import { createPuddle, createRobot, PowerupModel } from './propModels.js';
+import { Shockwave } from './powerupEffects.js';
+import { RacerModel } from './racerModel.js';
 import { StoreScene } from './storeScene.js';
 
 const CAMERAS = {
@@ -28,13 +30,15 @@ export class MatchView {
     this.particles = new Particles();
     this.racerModels = match.racers.map((racer) => new RacerModel(racer, match.floor));
     this.robotModels = match.robots.map(createRobot);
-    this.powerupModels = match.powerups.map(createPowerupBox);
+    this.powerupModels = match.powerups.map(() => new PowerupModel());
     this.looseModels = new Map();
+    this.shockwaves = match.racers.map(() => new Shockwave());
     this.storeScene.add(
       this.particles.object,
       ...this.racerModels.map((model) => model.object),
       ...this.robotModels,
-      ...this.powerupModels,
+      ...this.powerupModels.map(({ object }) => object),
+      ...this.shockwaves.map(({ object }) => object),
     );
     this.racerModels.forEach((model) => model.useBlobShadows(!graphics.shadows));
     this.players = this.createPlayers();
@@ -66,7 +70,13 @@ export class MatchView {
         burst({ x: cart.x, z: cart.z, y: 1.2, colors: [0x3ecf7a, 0xffffff], count: 16 }),
       slip: () => burst({ x: event.x, z: event.z, colors: [0x9be7f5, 0xffffff], count: 24 }),
       robotHit: () => burst({ ...at, colors: [0xf28c28, 0x5de8ff], count: 20 }),
-      usePowerup: () => burst({ ...at, colors: [RACER_COLORS[racer.id]], count: 18, speed: 5 }),
+      usePowerup: () => {
+        const colors = [POWERUPS[event.powerupId].color, 0xffffff];
+        burst({ ...at, colors, count: 26, speed: 5 });
+        if (event.powerupId !== 'horn') return;
+        const height = this.match.floor.heightAt(at.x, at.z);
+        this.shockwaves[racer.id].start({ ...at, height });
+      },
       rideStart: () => {
         this.storeModel.rideModels[event.route.index].launch();
         burst({ ...at, colors: [0xffffff, 0x8fdcff], count: 26, speed: 5 });
@@ -101,16 +111,11 @@ export class MatchView {
       this.robotModels[index].rotation.y = robot.heading;
     });
     this.match.powerups.forEach((powerup, index) => {
-      const model = this.powerupModels[index];
-      model.visible = powerup.respawn === 0;
-      const base = floor.heightAt(powerup.x, powerup.z);
-      model.position.set(
-        powerup.x,
-        base + 0.85 + Math.sin(this.time * 3 + index) * 0.12,
-        powerup.z,
-      );
-      model.rotation.y = this.time * 1.5;
+      const { object } = this.powerupModels[index];
+      object.position.set(powerup.x, floor.heightAt(powerup.x, powerup.z), powerup.z);
+      this.powerupModels[index].update(powerup, this.time + index);
     });
+    this.shockwaves.forEach((wave) => wave.update(dt));
     this.updateLooseModels();
     this.particles.update(dt);
     this.players.forEach((player) => {
