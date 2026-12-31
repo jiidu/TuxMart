@@ -17,6 +17,10 @@ export class FountainModel {
     this.spout = 1.1 + radius * 0.35;
     const basin = merged(
       group(
+        // A mosaic in the floor around the basin.
+        cylinder(radius + 0.75, radius + 0.75, 0.05, 0x1f8f8a, [0, 0, 0], 32),
+        cylinder(radius + 0.55, radius + 0.55, 0.06, 0xffc22e, [0, 0, 0], 32),
+        cylinder(radius + 0.4, radius + 0.4, 0.07, 0xfff8e6, [0, 0, 0], 32),
         cylinder(radius, radius, 0.3, STONE, [0, 0.15, 0], 32),
         turned(ring(radius - 0.12, 0.2, STONE, [0, 0.45, 0]), [Math.PI / 2, 0, 0]),
         cylinder(radius - 0.15, radius - 0.15, 0.1, water, [0, 0.36, 0], 32),

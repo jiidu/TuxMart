@@ -34,7 +34,12 @@ function untilCheckoutOpens(match, winner) {
 
 test('everything in the game has a name', () => {
   CHARACTERS.forEach(({ id }) => assert.ok(TEXTS.characters[id].name, id));
-  PRODUCTS.forEach(({ id }) => assert.ok(TEXTS.products[id].name, id));
+  for (const { id } of PRODUCTS) {
+    const { name, brand, slogan } = TEXTS.products[id];
+    assert.ok(name && brand && slogan, id);
+  }
+  const brands = PRODUCTS.map(({ id }) => TEXTS.products[id].brand);
+  assert.equal(new Set(brands).size, PRODUCTS.length);
 });
 
 test('all characters have equally strong stats', () => {
