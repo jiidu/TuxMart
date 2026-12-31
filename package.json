@@ -2,6 +2,7 @@
   "name": "tuxmart",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "A 3D shopping cart racing party game for the browser",
   "type": "module",
   "scripts": {

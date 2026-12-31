@@ -6,8 +6,8 @@ everything on the list, shove your rivals out of the way and get to the checkout
 ![Pushing a cart down an empty aisle towards the checkout](docs/screenshot.webp)
 
 The game is an original work inspired by the supermarket racing games of the late 1990s. Its
-name, characters, stores, graphics, music and code are its own, and no material from any other
-game is used. All models, textures, sounds and music are generated in code.
+characters, stores, graphics, music and code are its own, and no material from any other game is
+used. All models, textures, sounds and music are generated in code.
 
 ## Running
 
@@ -66,3 +66,16 @@ npm run test:e2e  # browser tests, needs `npx playwright install chromium` once
 ```
 
 `?demo` in the address lets the computer play for you, and `?demo&speed=8` does it faster.
+
+## License
+
+Copyright (C) 2026 jiidu
+
+TuxMart is free software: you can redistribute it and/or modify it under the terms of version 3 of
+the GNU General Public License. It comes without any warranty. See [LICENSE](LICENSE) for the full
+text.
+
+As an additional term under section 7(b) of the license, copies and modified versions must keep this
+attribution in their documentation or in the legal notices they display:
+
+> Based on TuxMart by jiidu, https://github.com/jiidu/TuxMart
