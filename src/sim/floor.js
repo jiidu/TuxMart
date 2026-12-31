@@ -198,7 +198,11 @@ export class Floor {
         const offsetX = body.x - nearestX;
         const offsetZ = body.z - nearestZ;
         const distance = Math.hypot(offsetX, offsetZ);
-        if (distance >= radius || distance === 0) continue;
+        if (distance >= radius) continue;
+        if (distance === 0) {
+          this.pushOutOfTile(body, c, r, radius);
+          continue;
+        }
         const normalX = offsetX / distance;
         const normalZ = offsetZ / distance;
         body.x = nearestX + normalX * radius;
@@ -211,6 +215,20 @@ export class Floor {
       }
     }
     return impact;
+  }
+
+  /** Frees a body whose centre was knocked into a solid tile, through the nearest open side. */
+  pushOutOfTile(body, column, row, radius) {
+    const { x, z } = this.centre(column, row);
+    const depthTowards = ([dx, dz]) => TILE_SIZE / 2 - (body.x - x) * dx - (body.z - z) * dz;
+    const [nearest] = this.openSides(column, row).sort((a, b) => depthTowards(a) - depthTowards(b));
+    if (!nearest) return;
+    const [dx, dz] = nearest;
+    const distance = depthTowards(nearest) + radius;
+    body.x += dx * distance;
+    body.z += dz * distance;
+    if (dx !== 0) body.vx = 0;
+    else body.vz = 0;
   }
 
   /** Whether a body can travel straight between two points without being caught by a ride. */
