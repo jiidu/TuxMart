@@ -2,6 +2,7 @@ import { formatTime } from './format.js';
 import { TEXTS } from '../data/texts.js';
 import { RACER_COLORS } from '../view/racerModel.js';
 import { cssColor, element } from './dom.js';
+import { Advert } from './advert.js';
 import { Minimap } from './minimap.js';
 import { TIP_ACTIONS, TipPicker } from './tips.js';
 
@@ -9,14 +10,16 @@ const MESSAGE_MILLISECONDS = 1900;
 
 /** The overlay of a match: one panel per human player plus the shared clock. */
 export class Hud {
-  constructor(match, images) {
+  constructor(match, images, studio) {
     this.match = match;
     this.images = images;
     this.banner = element('div', { className: 'banner', role: 'status' });
     this.clock = element('div', { className: 'clock' });
     this.countdown = element('div', { className: 'countdown' });
     const humans = match.racers.filter((racer) => racer.isHuman);
-    this.panels = humans.map((racer, player) => new PlayerPanel(match, racer, images, player));
+    this.panels = humans.map(
+      (racer, player) => new PlayerPanel({ match, racer, images, studio, player }),
+    );
     this.element = element(
       'div',
       { className: 'hud' },
@@ -78,7 +81,7 @@ export class Hud {
 }
 
 class PlayerPanel {
-  constructor(match, racer, images, player) {
+  constructor({ match, racer, images, studio, player }) {
     this.match = match;
     this.racer = racer;
     this.player = player;
@@ -87,6 +90,7 @@ class PlayerPanel {
     this.images = images;
     this.minimap = new Minimap(match, racer);
     this.goal = this.createOffer();
+    this.advert = new Advert(studio, racer.characterId);
     this.standings = element('ol', { className: 'standings' });
     this.stamina = element('div', { className: 'stamina-fill' });
     this.powerup = element('div', { className: 'powerup' });
@@ -94,7 +98,7 @@ class PlayerPanel {
     this.element = element(
       'section',
       { className: 'panel', style: { '--player': cssColor(RACER_COLORS[racer.id]) } },
-      element('div', { className: 'panel-left' }, this.goal),
+      element('div', { className: 'panel-left' }, this.goal, this.advert.element),
       element('div', { className: 'panel-right' }, this.standings, this.minimap.canvas),
       element(
         'div',
@@ -127,6 +131,7 @@ class PlayerPanel {
     const { hud, products, powerups } = TEXTS;
     const product = products[event.productId];
     if (event.racer !== this.racer) return;
+    if (event.type === 'offerTaken') this.advert.show(event.productId);
     const messages = {
       pickup: () => this.pickupMessage(product),
       finish: () => this.finishMessage(event.place),

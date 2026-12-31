@@ -86,22 +86,32 @@ export function turned(object, [x, y, z]) {
   return object;
 }
 
-/** Bakes a static group into one mesh per material. */
-export function merged(source) {
+/**
+ * Bakes a static group into one mesh per material. With `regionOf(position)`, the parts of every
+ * region become meshes of their own, so that the ones out of sight can be skipped.
+ */
+export function merged(source, regionOf = () => 0) {
   source.updateMatrixWorld(true);
-  const geometriesByMaterial = new Map();
+  const batches = new Map();
   source.traverse((part) => {
     if (!part.isMesh) return;
-    const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
-    geometry.applyMatrix4(part.matrixWorld);
-    const list = geometriesByMaterial.get(part.material) ?? [];
-    geometriesByMaterial.set(part.material, [...list, geometry]);
+    const geometry = withIndex(part.geometry.clone()).applyMatrix4(part.matrixWorld);
+    const region = regionOf(new THREE.Vector3().setFromMatrixPosition(part.matrixWorld));
+    const key = `${region}|${part.material.uuid}`;
+    if (!batches.has(key)) batches.set(key, { material: part.material, geometries: [] });
+    batches.get(key).geometries.push(geometry);
   });
   const result = new THREE.Group();
-  for (const [material, geometries] of geometriesByMaterial) {
+  for (const { material, geometries } of batches.values()) {
     result.add(mesh(mergeGeometries(geometries), material, [0, 0, 0]));
   }
   return result;
+}
+
+/** Geometries can only be merged when all of them have an index. */
+function withIndex(geometry) {
+  if (geometry.index) return geometry;
+  return geometry.setIndex(Array.from({ length: geometry.attributes.position.count }, (_, i) => i));
 }
 
 export function canvasTexture(width, height, draw) {

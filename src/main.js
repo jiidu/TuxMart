@@ -14,7 +14,7 @@ import { createPauseDialog, createResultsDialog } from './ui/dialogs.js';
 import { element } from './ui/dom.js';
 import { createMenu } from './ui/menu.js';
 import { CharacterStage } from './view/characterStage.js';
-import { renderThumbnails } from './view/thumbnails.js';
+import { Studio } from './view/studio.js';
 
 const RACERS_PER_MATCH = 4;
 // Leaves time to see the finish before the results cover it.
@@ -28,7 +28,8 @@ class Game {
     this.ui = ui;
     this.renderer = createRenderer(canvas);
     this.stage = new CharacterStage(this.renderer);
-    this.images = renderThumbnails();
+    this.studio = new Studio();
+    this.images = this.studio.createThumbnails();
     this.input = new InputReader();
     this.sound = new Sound();
     this.session = null;
@@ -87,10 +88,11 @@ class Game {
       seed: Math.floor(Math.random() * 2 ** 32),
     });
     const graphics = GRAPHICS.find(({ id }) => id === this.config.graphics);
-    const { renderer, input, sound, images, isDemo, speed } = this;
+    const { renderer, studio, input, sound, images, isDemo, speed } = this;
     this.session = new MatchSession({
       match,
       renderer,
+      studio,
       input,
       sound,
       images,

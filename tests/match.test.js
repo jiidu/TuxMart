@@ -141,6 +141,17 @@ test('soap stuns others but not the one who just dropped it', () => {
   assert.equal(match.puddles.length, 0);
 });
 
+test('leaving the cart with a shelf behind does not trap the racer in it', () => {
+  const match = startedMatch({ racers: 1 });
+  const [racer] = match.racers;
+  // Right below a shelf, facing away from it.
+  Object.assign(racer, { ...match.floor.centre(4, 5), heading: Math.PI, vx: 0, vz: 0 });
+  assert.ok(match.floor.isSolid(4, 4));
+  advance(match, 1, [{ toggleCart: true }]);
+  const { column, row } = match.floor.toTile(racer.x, racer.z);
+  assert.equal(match.floor.isSolid(column, row), false);
+});
+
 test('nobody ends up inside a shelf during a full race', () => {
   const match = createMatch({ store: MALL, seed: 9 });
   const inside = [];
