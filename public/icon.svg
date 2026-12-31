@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#ff5a3c" />
-  <path d="M5 8h4l3 12h12l3-9H11" fill="none" stroke="#fff8e6" stroke-width="3" stroke-linejoin="round" />
-  <circle cx="14" cy="25" r="2.4" fill="#ffc22e" />
-  <circle cx="22" cy="25" r="2.4" fill="#ffc22e" />
+  <!-- The face of a penguin. -->
+  <ellipse cx="16" cy="16.5" rx="15" ry="15" fill="#1d2029" />
+  <path d="M16 11C12 4.5 3.5 9 4.5 18.5 5.3 26 11 29.5 16 29.5S26.7 26 27.5 18.5C28.5 9 20 4.5 16 11Z" fill="#fff" />
+  <ellipse cx="11.3" cy="14.5" rx="2.5" ry="3.5" fill="#1d2029" />
+  <ellipse cx="20.7" cy="14.5" rx="2.5" ry="3.5" fill="#1d2029" />
+  <circle cx="12.2" cy="13.2" r="1" fill="#fff" />
+  <circle cx="21.6" cy="13.2" r="1" fill="#fff" />
+  <path d="M8.5 20.5Q16 15 23.5 20.5 20 26.5 16 26.5T8.5 20.5Z" fill="#f9a11b" />
+  <path d="M8.5 20.5Q16 23.5 23.5 20.5" fill="none" stroke="#b86a08" stroke-width="1.2" stroke-linecap="round" />
 </svg>
