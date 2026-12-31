@@ -1,20 +1,19 @@
 import * as THREE from 'three';
 import './styles.css';
 import { Sound } from './audio/sound.js';
-import { Cup } from './cup.js';
 import { CHARACTERS } from './data/characters.js';
 import { GRAPHICS } from './data/graphics.js';
-import { DIFFICULTIES } from './data/modes.js';
-import { STORE_BY_ID } from './data/stores.js';
-import { currentLanguage, preferredLanguage, setLanguage, texts } from './i18n/index.js';
+import { DIFFICULTIES } from './data/difficulties.js';
+import { MALL } from './data/mall.js';
+import { TEXTS } from './data/texts.js';
 import { InputReader } from './input/input.js';
 import { MatchSession } from './matchSession.js';
 import { Match } from './sim/match.js';
 import { shuffled } from './sim/random.js';
 import { createPauseDialog, createResultsDialog } from './ui/dialogs.js';
 import { element } from './ui/dom.js';
-import { createMenu, savedLanguage } from './ui/menu.js';
-import { saveBestTime } from './ui/storage.js';
+import { createMenu } from './ui/menu.js';
+import { CharacterStage } from './view/characterStage.js';
 import { renderThumbnails } from './view/thumbnails.js';
 
 const RACERS_PER_MATCH = 4;
@@ -28,6 +27,7 @@ class Game {
     this.speed = Number(parameters.get('speed')) || 1;
     this.ui = ui;
     this.renderer = createRenderer(canvas);
+    this.stage = new CharacterStage(this.renderer);
     this.images = renderThumbnails();
     this.input = new InputReader();
     this.sound = new Sound();
@@ -43,7 +43,11 @@ class Game {
   frame(milliseconds) {
     const elapsed = (milliseconds - this.lastFrame) / 1000;
     this.lastFrame = milliseconds;
-    if (!this.session) return;
+    if (!this.session) {
+      this.stage.update(elapsed);
+      this.stage.render();
+      return;
+    }
     this.session.frame(elapsed);
     if (this.session.match.isOver && !this.isFinishing) this.finishMatch();
   }
@@ -53,43 +57,32 @@ class Game {
     this.sound.stopMusic();
     this.menu = createMenu(this.images, {
       onStart: (config) => this.startGame(config),
-      onLanguage: (language) => this.changeLanguage(language),
+      onCharacters: (characterIds) => this.stage.show(characterIds),
     });
     this.ui.replaceChildren(this.menu);
   }
 
-  changeLanguage(language) {
-    useLanguage(language);
-    this.showMenu();
-    // The menu was rebuilt, so keyboard users would otherwise lose their place.
-    this.menu.querySelector('[name=language]:checked').focus();
-  }
-
   startGame(config) {
     this.sound.unlock();
-    this.cup = config.mode === 'cup' ? new Cup() : null;
     this.config = { ...config, entrants: this.createEntrants(config) };
     this.startMatch();
   }
 
-  createEntrants({ mode, characterIds, difficulty }) {
+  createEntrants({ characterIds, difficulty }) {
     const humans = characterIds.map((characterId) => ({ characterId, isHuman: true, pace: 1 }));
-    if (mode === 'trial') return humans;
-    const pace = DIFFICULTIES.find(({ id }) => id === difficulty).aiPace;
+    const { aiPace: pace, wits } = DIFFICULTIES.find(({ id }) => id === difficulty);
     const free = CHARACTERS.filter(({ id }) => !characterIds.includes(id));
     const rivals = shuffled(Math.random, free)
       .slice(0, RACERS_PER_MATCH - humans.length)
-      .map(({ id }) => ({ characterId: id, isHuman: false, pace }));
+      .map(({ id }) => ({ characterId: id, isHuman: false, pace, wits }));
     return [...humans, ...rivals];
   }
 
   startMatch() {
     this.closeSession();
-    const { mode, storeId, entrants, characterIds } = this.config;
-    const store = STORE_BY_ID[this.cup?.storeId ?? storeId];
+    const { entrants } = this.config;
     const match = new Match({
-      store,
-      mode: this.cup ? 'list' : mode,
+      store: MALL,
       entrants,
       seed: Math.floor(Math.random() * 2 ** 32),
     });
@@ -107,31 +100,24 @@ class Game {
     });
     this.isFinishing = false;
     this.ui.replaceChildren(this.session.hud.element);
-    input.start(characterIds.length);
-    sound.playMusic({ ...store.music, seed: store.seed });
+    input.start(this.config.characterIds.length);
+    sound.playMusic({ ...MALL.music, seed: MALL.seed });
   }
 
   finishMatch() {
     this.isFinishing = true;
     this.input.stop();
-    const { match } = this.session;
-    const isRecord =
-      match.mode === 'trial' &&
-      !this.isDemo &&
-      saveBestTime(match.floor.store.id, match.racers[0].finishTime);
-    const cup = this.cup?.record(match);
-    const isCupRunning = cup && !cup.isLast;
-    const { dialogs } = texts();
-    const replay = () => (this.cup ? this.startGame(this.config) : this.startMatch());
-    const actions = [
-      isCupRunning ? [dialogs.nextStore, () => this.startMatch()] : [dialogs.again, replay],
-      [dialogs.toMenu, () => this.showMenu()],
-    ];
     const { session } = this;
     setTimeout(() => {
       // The player may already have left for the menu.
       if (this.session !== session) return;
-      this.openDialog(createResultsDialog({ match, isRecord, cup, actions }));
+      this.openDialog(
+        createResultsDialog({
+          match: session.match,
+          onReplay: () => this.startMatch(),
+          onMenu: () => this.showMenu(),
+        }),
+      );
     }, RESULTS_DELAY_MILLISECONDS);
   }
 
@@ -153,11 +139,10 @@ class Game {
   }
 
   resume() {
-    const { store } = this.session.match.floor;
     this.closeDialog();
     this.session.isPaused = false;
     this.input.start(this.config.characterIds.length);
-    this.sound.playMusic({ ...store.music, seed: store.seed });
+    this.sound.playMusic({ ...MALL.music, seed: MALL.seed });
   }
 
   openDialog(dialog) {
@@ -178,12 +163,6 @@ class Game {
   }
 }
 
-function useLanguage(language) {
-  setLanguage(language);
-  document.documentElement.lang = currentLanguage();
-  document.querySelector('meta[name=description]').content = texts().description;
-}
-
 function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
@@ -193,10 +172,9 @@ function createRenderer(canvas) {
 }
 
 const ui = document.getElementById('ui');
-useLanguage(savedLanguage() ?? preferredLanguage(navigator.languages));
 try {
   new Game(document.getElementById('stage'), ui);
 } catch (error) {
   console.error(error);
-  ui.replaceChildren(element('p', { className: 'fatal' }, texts().startFailed));
+  ui.replaceChildren(element('p', { className: 'fatal' }, TEXTS.startFailed));
 }

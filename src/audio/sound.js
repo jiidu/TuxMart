@@ -1,7 +1,7 @@
-import { currentLanguage } from '../i18n/index.js';
 import { Music } from './music.js';
 import { createNoise } from './noise.js';
 
+const LANGUAGE = 'en';
 const VOLUME = { effects: 0.5, music: 0.22 };
 
 /** All sound is synthesised, so the game needs no audio files. */
@@ -43,14 +43,14 @@ export class Sound {
     this.music?.start(options);
   }
 
-  /** Reads a line over the store loudspeaker, if the system has a voice for the language. */
+  /** Reads a line over the store loudspeaker, if the system has an English voice. */
   announce(text) {
     if (this.isMuted) return;
     const chimeSeconds = 0.9;
     this.melody([659, 523, 784], 0.25, { length: 0.6, type: 'sine', volume: 0.2 });
     const voice = window.speechSynthesis
       ?.getVoices()
-      .find(({ lang }) => lang.toLowerCase().startsWith(currentLanguage()));
+      .find(({ lang }) => lang.toLowerCase().startsWith(LANGUAGE));
     if (!voice) return;
     this.speechTimer = setTimeout(() => {
       const speech = new SpeechSynthesisUtterance(text);
@@ -116,7 +116,7 @@ export class Sound {
       go: () => this.tone(880, { length: 0.6 }),
       bump: () => this.thud({ frequency: 700, volume: Math.min(0.5, event.impact / 14) }),
       over: () => this.melody([523, 659, 784, 1047], 0.13, { length: 0.35 }),
-      offer: () => this.melody([784, 659, 523, 1047], 0.16, { length: 0.4, type: 'sine' }),
+      offerTaken: () => this.melody([784, 988], 0.1, { length: 0.2, type: 'sine' }),
     };
     const ownReactions = {
       wallHit: () => this.thud({ frequency: 260, volume: Math.min(0.5, event.impact / 14) }),
@@ -124,7 +124,6 @@ export class Sound {
       throw: () => this.tone(400, { slideTo: 800, length: 0.25, type: 'sine', volume: 0.2 }),
       miss: () => this.tone(240, { slideTo: 140, length: 0.3 }),
       deposit: () => this.tone(988, { length: 0.12 }),
-      listDone: () => this.melody([659, 784, 988, 1319], 0.09, { length: 0.25 }),
       finish: () => this.melody([523, 523, 784, 1047], 0.12, { length: 0.4, type: 'square' }),
       spill: () => this.tone(500, { slideTo: 110, length: 0.45, type: 'sawtooth', volume: 0.2 }),
       slip: () => this.tone(300, { slideTo: 1200, length: 0.35, type: 'sine' }),

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { texts } from '../i18n/index.js';
+import { TEXTS } from '../data/texts.js';
 import {
   ball,
   box,
@@ -121,7 +121,7 @@ function createSwirl({ x, z, height }) {
 }
 
 function createVacuumSign({ x, z, height }) {
-  const board = sign(texts().signs.vacuum, {
+  const board = sign(TEXTS.signs.vacuum, {
     width: 3.4,
     height: 0.55,
     background: '#e0453a',

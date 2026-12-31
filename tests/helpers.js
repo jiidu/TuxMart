@@ -1,19 +1,25 @@
+import { CHARACTERS } from '../src/data/characters.js';
 import { AiDriver } from '../src/sim/aiDriver.js';
 import { STEP_SECONDS } from '../src/sim/constants.js';
 import { Match } from '../src/sim/match.js';
 import { NO_INPUT } from '../src/sim/racer.js';
+import { TEST_STORE } from './testStore.js';
 
-export function createMatch({ store, mode = 'list', racers = 4, seed = 1 }) {
-  const characters = ['raija', 'tuure', 'unto', 'pipsa'];
-  const entrants = characters
-    .slice(0, racers)
-    .map((characterId) => ({ characterId, isHuman: false, pace: 1 }));
-  return new Match({ store, mode, entrants, seed });
+export function createMatch({ store = TEST_STORE, racers = 4, seed = 1, ...entrant } = {}) {
+  const entrants = CHARACTERS.slice(0, racers).map(({ id }) => ({
+    characterId: id,
+    isHuman: false,
+    pace: 1,
+    ...entrant,
+  }));
+  return new Match({ store, entrants, seed });
 }
 
-export function skipCountdown(match) {
+export function startedMatch(options) {
+  const match = createMatch(options);
   while (match.countdown > 0) advance(match, 1);
   match.takeEvents();
+  return match;
 }
 
 export function advance(match, steps, inputs = []) {

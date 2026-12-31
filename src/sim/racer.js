@@ -17,17 +17,21 @@ const OVERSPEED_DECELERATION = 14;
 const REVERSE_SPEED_SHARE = 0.4;
 const STUN_FRICTION = 2.5;
 // How quickly sideways sliding dies out; low values make the cart drift.
-const GRIP = { floor: 7, ice: 0.9 };
-const ICE_CONTROL = 0.55;
+const GRIP = 7;
 // Walking without a cart is quicker, which is the reward for leaving it behind.
 const ON_FOOT = { speed: 1.2, acceleration: 1.7, turning: 1.3 };
 
-export function createRacer({ id, characterId, isHuman, pace = 1, start }) {
+// How well a computer driver keeps up: seconds of hesitation before each new goal, and how often
+// and for how long it heads somewhere else instead.
+export const SHARP_WITS = Object.freeze({ hesitation: 0, lostChance: 0, lostSeconds: 0 });
+
+export function createRacer({ id, characterId, isHuman, pace = 1, wits = SHARP_WITS, start }) {
   const { speed, acceleration, handling, weight } = CHARACTER_BY_ID[characterId].stats;
   return {
     id,
     characterId,
     isHuman,
+    wits,
     topSpeed: (5.9 + 0.3 * speed) * pace,
     acceleration: 10 + 1.8 * acceleration,
     turnRate: 2.4 + 0.16 * handling,
@@ -51,9 +55,12 @@ export function createRacer({ id, characterId, isHuman, pace = 1, start }) {
     // While on a ride: { route, time, height }.
     ride: null,
     carrying: null,
-    list: [],
+    // The ids of the products in the cart.
+    basket: [],
     score: 0,
     finishTime: null,
+    // Time spent standing in a checkout lane.
+    queueTime: 0,
   };
 }
 
@@ -76,7 +83,7 @@ export function stepRacer(racer, input, floor, dt) {
     racer.sprinting = false;
     slowDown(racer, STUN_FRICTION, dt);
   } else {
-    drive(racer, input, floor, dt);
+    drive(racer, input, dt);
   }
   return moveBody(racer, radiusOf(racer), floor, dt);
 }
@@ -106,9 +113,9 @@ export function stepRide(racer, dt) {
 }
 
 export function moveBody(body, radius, floor, dt) {
-  const belt = floor.beltVelocityAt(body.x, body.z);
-  body.x += (body.vx + belt.x) * dt;
-  body.z += (body.vz + belt.z) * dt;
+  const escalatorSpeed = floor.escalatorSpeedAt(body.x, body.z);
+  body.x += body.vx * dt;
+  body.z += (body.vz + escalatorSpeed) * dt;
   return floor.resolveCollision(body, radius);
 }
 
@@ -124,9 +131,7 @@ function tickTimers(racer, dt) {
   }
 }
 
-function drive(racer, input, floor, dt) {
-  const onIce = floor.symbolAt(racer.x, racer.z) === '~';
-  const control = onIce ? ICE_CONTROL : 1;
+function drive(racer, input, dt) {
   const stance = racer.parkedCart ? ON_FOOT : { speed: 1, acceleration: 1, turning: 1 };
 
   updateSprint(racer, input, dt);
@@ -137,7 +142,7 @@ function drive(racer, input, floor, dt) {
   let sidewaysSpeed = racer.vx * -forward.z + racer.vz * forward.x;
 
   const topSpeed = racer.topSpeed * stance.speed * boostFactor(racer);
-  const push = racer.acceleration * stance.acceleration * control * dt;
+  const push = racer.acceleration * stance.acceleration * dt;
   if (forwardSpeed > topSpeed) {
     forwardSpeed = Math.max(topSpeed, forwardSpeed - OVERSPEED_DECELERATION * dt);
   } else if (input.throttle !== 0) {
@@ -147,10 +152,10 @@ function drive(racer, input, floor, dt) {
       topSpeed,
     );
   } else {
-    const coast = COAST_DECELERATION * control * dt;
+    const coast = COAST_DECELERATION * dt;
     forwardSpeed = Math.sign(forwardSpeed) * Math.max(0, Math.abs(forwardSpeed) - coast);
   }
-  sidewaysSpeed *= Math.exp(-(onIce ? GRIP.ice : GRIP.floor) * dt);
+  sidewaysSpeed *= Math.exp(-GRIP * dt);
 
   racer.vx = forward.x * forwardSpeed - forward.z * sidewaysSpeed;
   racer.vz = forward.z * forwardSpeed + forward.x * sidewaysSpeed;

@@ -3,6 +3,7 @@ import { TILE_SIZE } from '../sim/constants.js';
 import { clamp } from '../sim/floor.js';
 import { Guide } from './guide.js';
 import { Particles } from './particles.js';
+import { setFlatShading } from './primitives.js';
 import { createProduct } from './productModels.js';
 import { createPowerupBox, createPuddle, createRobot } from './propModels.js';
 import { RACER_COLORS, RacerModel } from './racerModel.js';
@@ -129,16 +130,6 @@ export class MatchView {
     if (player) player.shake = 0.35;
   }
 
-  /** Materials are shared between matches, so the shading is set both ways. */
-  applyShading(object) {
-    const flatShading = Boolean(this.graphics.retro);
-    object.traverse(({ material }) => {
-      if (!material?.isMeshStandardMaterial || material.flatShading === flatShading) return;
-      material.flatShading = flatShading;
-      material.needsUpdate = true;
-    });
-  }
-
   update(dt) {
     const { floor } = this.match;
     this.time += dt;
@@ -163,7 +154,7 @@ export class MatchView {
     });
     this.updateLooseModels();
     this.particles.update(dt);
-    this.applyShading(this.scene);
+    setFlatShading(this.scene, Boolean(this.graphics.retro));
     this.players.forEach((player) => {
       player.guide.update(this.time);
       this.updateCamera(player, dt);
