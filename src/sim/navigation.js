@@ -36,13 +36,19 @@ export function nextWaypoint(floor, position, targets) {
   return goal?.x === undefined ? waypoint : { x: goal.x, z: goal.z };
 }
 
-function downhillNeighbour(floor, distances, column, row) {
-  const here = distances[row * floor.columns + column];
+/** The next tile on the shortest route, or null at its end. */
+export function downhillNeighbour(floor, distances, column, row) {
+  let best = null;
+  let bestDistance = Infinity;
   for (const [dx, dz] of floor.openSides(column, row)) {
     const next = { column: column + dx, row: row + dz };
-    if (distances[next.row * floor.columns + next.column] < here) return next;
+    const left = distances[next.row * floor.columns + next.column];
+    const distance = left + floor.stepCost(column, row, dz);
+    if (left >= distances[row * floor.columns + column] || distance >= bestDistance) continue;
+    best = next;
+    bestDistance = distance;
   }
-  return null;
+  return best;
 }
 
 export function headingTowards(from, to) {

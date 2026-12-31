@@ -355,6 +355,15 @@ button:focus-visible {
   font: 900 2.4rem var(--display);
 }
 
+.offer .department {
+  padding: 0.25em 0.6em;
+  border-radius: 6px;
+  background: var(--department);
+  color: #fff;
+  font: 700 1rem var(--display);
+}
+
+.offer .department:empty,
 .offer.waiting img {
   display: none;
 }

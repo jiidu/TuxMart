@@ -6,6 +6,7 @@ one or two players, played in the browser.
 ![Tux wins a pineapple in the mall and stars in its advert](docs/screenshot.webp)
 
 - A four-storey mall with escalators and fountains
+- Eight departments to find by their signs, colours and giant products
 - Shortcuts through the air: central vacuum tubes and catapults
 - Forty products from invented brands, each with its own advert starring your character
 - Four characters: Tux, Ricky Rocket, Max Muscle and Birgitta Book
@@ -35,7 +36,7 @@ npm run preview  # serves the production build
 
 ## How to play
 
-1. A product is announced. Everybody races to it, and the first one there gets its price as points.
+1. A product and its department are announced. Everybody follows the signs and races to it, and the first one there gets its price as points.
 2. After a short break the next one is announced, ten in all.
 3. Then the checkouts call: whoever is late is disqualified. The most points win.
 

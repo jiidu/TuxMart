@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DEPARTMENTS } from '../src/data/departments.js';
 import { DIFFICULTIES } from '../src/data/difficulties.js';
 import { MALL } from '../src/data/mall.js';
-import { PRODUCTS } from '../src/data/products.js';
+import { PRODUCT_BY_ID, PRODUCTS } from '../src/data/products.js';
+import { TEXTS } from '../src/data/texts.js';
 import { BARGAIN } from '../src/sim/constants.js';
 import { Floor } from '../src/sim/floor.js';
+import { downhillNeighbour } from '../src/sim/navigation.js';
+import { directionFrom } from '../src/view/signage.js';
 import { autoplay, createMatch } from './helpers.js';
 
 const floor = new Floor(MALL);
@@ -30,6 +34,48 @@ test('every product, power-up and checkout can be reached', () => {
     for (const target of targets) {
       const distance = floor.walkingDistance(start.x, start.z, [target]);
       assert.ok(Number.isFinite(distance), JSON.stringify(target));
+    }
+  }
+});
+
+test('products are in their own departments', () => {
+  assert.equal(MALL.departments.length, DEPARTMENTS.length);
+  for (const { id, landmark } of DEPARTMENTS) {
+    assert.ok(TEXTS.departments[id], id);
+    assert.equal(PRODUCT_BY_ID[landmark].department, id);
+    assert.ok(floor.displaysIn(id).length >= 3, id);
+    for (const { productId, x, z, facing } of floor.displaysIn(id)) {
+      const { column, row } = floor.toTile(x - facing[0], z - facing[1]);
+      assert.equal(floor.departmentAt(column, row).id, id, productId);
+    }
+  }
+});
+
+test('signposts never send anybody the wrong way on an escalator', () => {
+  const posts = floor.findTiles('I');
+  assert.ok(posts.length > 0);
+  for (const post of posts) {
+    for (const { id } of DEPARTMENTS) {
+      const targets = floor.displaysIn(id).map(({ front }) => front);
+      const direction = directionFrom(floor, post, targets);
+      assert.ok(Math.abs(direction.length() - 1) < 1e-6);
+      const [dx, dz] = floor
+        .openSides(post.column, post.row)
+        .reduce((best, side) =>
+          exitDistance(post, side) < exitDistance(post, best) ? side : best,
+        );
+      function exitDistance({ column, row }, [sideX, sideZ]) {
+        const { x, z } = floor.centre(column + sideX, row + sideZ);
+        return floor.walkingDistance(x, z, targets);
+      }
+      let place = { column: post.column + dx, row: post.row + dz };
+      for (let step = 0; step < 200; step += 1) {
+        const next = downhillNeighbour(floor, floor.distancesTo(targets), place.column, place.row);
+        if (!next || floor.rideFrom(place.column, place.row)) break;
+        const cost = floor.stepCost(place.column, place.row, next.row - place.row);
+        assert.equal(cost, 1, `${id} from ${post.column},${post.row}`);
+        place = next;
+      }
     }
   }
 });

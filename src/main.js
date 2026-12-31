@@ -10,6 +10,7 @@ import { InputReader } from './input/input.js';
 import { MatchSession } from './matchSession.js';
 import { Match } from './sim/match.js';
 import { shuffled } from './sim/random.js';
+import { navigateWithArrows } from './ui/arrowKeys.js';
 import { createPauseDialog, createResultsDialog } from './ui/dialogs.js';
 import { element } from './ui/dom.js';
 import { createMenu } from './ui/menu.js';
@@ -61,6 +62,8 @@ class Game {
       onCharacters: (characterIds) => this.stage.show(characterIds),
     });
     this.ui.replaceChildren(this.menu);
+    // The keyboard works right away, without a click first.
+    this.menu.querySelector('[type=submit]').focus();
   }
 
   startGame(config) {
@@ -103,7 +106,7 @@ class Game {
     this.isFinishing = false;
     this.ui.replaceChildren(this.session.hud.element);
     input.start(this.config.characterIds.length);
-    sound.playMusic({ ...MALL.music, seed: MALL.seed });
+    sound.playMusic(MALL.music);
   }
 
   finishMatch() {
@@ -124,6 +127,8 @@ class Game {
   }
 
   handleKey(event) {
+    const overlay = this.dialog ?? (this.session ? null : this.menu);
+    if (overlay) navigateWithArrows(overlay, event);
     if (event.code === 'KeyM') this.sound.setMuted(!this.sound.isMuted);
     if (event.code !== 'Escape' || !this.session) return;
     if (this.session.isPaused) this.resume();
@@ -144,7 +149,7 @@ class Game {
     this.closeDialog();
     this.session.isPaused = false;
     this.input.start(this.config.characterIds.length);
-    this.sound.playMusic({ ...MALL.music, seed: MALL.seed });
+    this.sound.playMusic(MALL.music);
   }
 
   openDialog(dialog) {

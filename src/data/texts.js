@@ -111,6 +111,17 @@ export const TEXTS = {
     },
   },
 
+  departments: {
+    fruit: 'Fruit & veg',
+    bakery: 'Bakery',
+    electronics: 'Electronics',
+    home: 'Home & garden',
+    bathroom: 'Bathroom',
+    fish: 'Fish & meat',
+    pantry: 'Pantry',
+    dairy: 'Dairy & ices',
+  },
+
   powerups: {
     espresso: { name: 'Espresso', hint: 'A short burst of wild speed' },
     soap: { name: 'Soap', hint: 'Drop a slippery puddle behind you' },
@@ -126,32 +137,7 @@ export const TEXTS = {
     checkout: 'CHECKOUT',
     vacuum: 'CENTRAL VACUUM',
     airship: 'TuxMart',
-    // Above the shelves.
-    departments: [
-      'Snacks',
-      'More snacks',
-      'Things you forgot',
-      'Slightly dented',
-      'Beige foods',
-      'Left socks',
-      'Batteries, dead',
-      'Impulse buys',
-      'Regrets',
-      'Mystery tins',
-      'Loud toys',
-      'Quiet toys',
-    ],
-    // Shop fronts along the walls.
-    shops: [
-      'SOCK EXCHANGE',
-      'THE DAILY GRIND',
-      'LOST & PROFOUND',
-      'BYTE & BITE',
-      'HAIR TODAY',
-      'PANE & SIMPLE',
-      'SHOE BUSINESS',
-      'PLANET OF THE GRAPES',
-    ],
+    staffOnly: 'STAFF ONLY',
   },
   menu: {
     tagline: 'Ten bargains, one mall. Who gets there first?',
@@ -187,6 +173,7 @@ export const TEXTS = {
     fetch: 'Walk up to the item',
     returnToCart: 'Go back to your cart',
     checkout: 'Hurry to the checkout!',
+    findOffer: 'Follow the signs to the right department',
   },
 
   hud: {
@@ -195,7 +182,8 @@ export const TEXTS = {
     nextOffer: 'Next offer coming up…',
     checkout: 'To the checkout!',
     points: (points) => `${points} pts`,
-    offerStarted: (product, points) => `On offer: ${product.toLowerCase()}, ${points} points!`,
+    offerStarted: (product, points, department) =>
+      `${department}: ${product.toLowerCase()} for ${points} points!`,
     offerTaken: (racer, product, points) => `${racer} got it: ${product}, ${points} pts`,
     offerExpired: 'Nobody made it. The offer is over!',
     checkoutOpen: (seconds) => `No more offers! ${seconds} seconds to reach the checkout.`,

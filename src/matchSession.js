@@ -1,3 +1,4 @@
+import { PRODUCT_BY_ID } from './data/products.js';
 import { TEXTS } from './data/texts.js';
 import { AiDriver } from './sim/aiDriver.js';
 import { STEP_SECONDS } from './sim/constants.js';
@@ -51,8 +52,11 @@ export class MatchSession {
 
   /** Reads the offers aloud, so that players can keep their eyes on the road. */
   announceOffer({ type, productId, value, seconds }) {
-    const { hud, products } = TEXTS;
-    if (type === 'offer') this.sound.announce(hud.offerStarted(products[productId].name, value));
+    const { hud, products, departments } = TEXTS;
+    if (type === 'offer') {
+      const department = departments[PRODUCT_BY_ID[productId].department];
+      this.sound.announce(hud.offerStarted(products[productId].name, value, department));
+    }
     if (type === 'checkoutOpen') this.sound.announce(hud.checkoutOpen(seconds));
   }
 

@@ -1,4 +1,6 @@
 import { formatTime } from './format.js';
+import { DEPARTMENT_BY_ID } from '../data/departments.js';
+import { PRODUCT_BY_ID } from '../data/products.js';
 import { TEXTS } from '../data/texts.js';
 import { RACER_COLORS } from '../view/racerModel.js';
 import { cssColor, element } from './dom.js';
@@ -39,10 +41,14 @@ export class Hud {
 
   /** The big news that concern everybody: what is on offer and who got it. */
   showBannerFor({ type, productId, racer, value, seconds }) {
-    const { hud, products, characters } = TEXTS;
+    const { hud, products, characters, departments } = TEXTS;
+    const departmentId = PRODUCT_BY_ID[productId]?.department;
     const product = products[productId]?.name;
     const banners = {
-      offer: () => ({ text: hud.offerStarted(product, value) }),
+      offer: () => ({
+        text: hud.offerStarted(product, value, departments[departmentId]),
+        color: cssColor(DEPARTMENT_BY_ID[departmentId].color),
+      }),
       offerTaken: () => ({
         text: hud.offerTaken(characters[racer.characterId].name, product, value),
         color: cssColor(RACER_COLORS[racer.id]),
@@ -117,6 +123,7 @@ class PlayerPanel {
     this.offerTitle = element('h2');
     this.offerName = element('strong');
     this.offerValue = element('span', { className: 'price' });
+    this.offerPlace = element('span', { className: 'department' });
     return element(
       'div',
       { className: 'receipt offer' },
@@ -124,6 +131,7 @@ class PlayerPanel {
       this.offerImage,
       this.offerName,
       this.offerValue,
+      this.offerPlace,
     );
   }
 
@@ -198,6 +206,12 @@ class PlayerPanel {
     this.offerTitle.textContent = isCheckoutOpen ? hud.checkout : hud.round(round, rounds);
     this.offerName.textContent = offer ? products[offer.productId].name : '';
     this.offerValue.textContent = offer ? hud.points(offer.value) : '';
+    const department = offer && PRODUCT_BY_ID[offer.productId].department;
+    this.offerPlace.textContent = department ? TEXTS.departments[department] : '';
+    if (department) {
+      const color = cssColor(DEPARTMENT_BY_ID[department].color);
+      this.offerPlace.style.setProperty('--department', color);
+    }
     if (offer) this.offerImage.src = this.images.products[offer.productId];
     else if (!isCheckoutOpen) this.offerName.textContent = hud.nextOffer;
   }

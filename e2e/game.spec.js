@@ -30,7 +30,7 @@ for (const graphics of ['Year 1999', 'Fancy', 'Light']) {
     await page.goto('/?demo&speed=40');
     await choose(page, graphics);
     await start(page);
-    await expect(page.locator('.banner')).toContainText('On offer', { timeout: 60_000 });
+    await expect(page.locator('.banner')).toContainText('points!', { timeout: 60_000 });
     await expect(page.getByRole('dialog', { name: 'Receipt' })).toBeVisible({ timeout: 100_000 });
     await expect(page.locator('.result-lines li')).toHaveCount(4);
     await page.getByRole('button', { name: 'Back to menu' }).click();
@@ -85,4 +85,27 @@ test('choices are remembered, and unknown ones do no harm', async ({ page }) => 
   );
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Tux' }).first()).toBeChecked();
+});
+
+test('arrow keys work in the menu, also after a game', async ({ page }) => {
+  const checked = (name) => page.locator(`input[name="${name}"]:checked`);
+  await page.goto('/');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowRight');
+  await expect(checked('character0')).toHaveValue('ricky');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowRight');
+  await expect(checked('difficulty')).toHaveValue('normal');
+
+  await choose(page, 'Light');
+  await start(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('button', { name: 'Quit game' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.menu')).toBeVisible();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  await expect(checked('character0')).toHaveValue('tux');
 });

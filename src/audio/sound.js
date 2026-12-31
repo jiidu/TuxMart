@@ -2,7 +2,7 @@ import { Music } from './music.js';
 import { createNoise } from './noise.js';
 
 const LANGUAGE = 'en';
-const VOLUME = { effects: 0.5, music: 0.22 };
+const VOLUME = { effects: 0.5, music: 0.2 };
 
 /** All sound is synthesised, so the game needs no audio files. */
 export class Sound {
@@ -110,11 +110,13 @@ export class Sound {
 
   handleEvent(event) {
     // Things that only happen to computer racers stay silent, otherwise the store gets noisy.
+    if (!this.context) return;
     const isOwn = !event.racer || event.racer.isHuman;
     const reactions = {
       countdown: () => this.tone(440, { length: 0.25 }),
       go: () => this.tone(880, { length: 0.6 }),
       bump: () => this.thud({ frequency: 700, volume: Math.min(0.5, event.impact / 14) }),
+      checkoutOpen: () => this.music.hurry(),
       over: () => this.melody([523, 659, 784, 1047], 0.13, { length: 0.35 }),
       offerTaken: () => this.melody([784, 988], 0.1, { length: 0.2, type: 'sine' }),
     };

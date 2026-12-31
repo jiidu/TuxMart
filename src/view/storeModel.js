@@ -15,18 +15,14 @@ import {
   paint,
   sign,
 } from './primitives.js';
-import {
-  Airship,
-  createAdverts,
-  createBunting,
-  createDepartmentSigns,
-  createShopFronts,
-  wallFace,
-} from './mallDecor.js';
+import { EscalatorModel } from './escalatorModel.js';
+import { Airship, createAdverts, createBunting } from './mallDecor.js';
 import { createProduct } from './productModels.js';
 import { createRideModel } from './rideModels.js';
+import { createDepartmentSigns, Landmark, Signpost } from './signage.js';
+import { Walls } from './walls.js';
 
-const WALL_HEIGHT = 3.2;
+const WALL_HEIGHT = 5.2;
 const SHELF_HEIGHT = 1.9;
 const SHELF_LEVELS = [0.42, 0.98, 1.54];
 const GOODS_PER_LEVEL = 6;
@@ -49,7 +45,6 @@ export class StoreModel {
     this.theme = floor.store.theme;
     this.random = createRandom(floor.store.seed);
     this.object = new THREE.Group();
-    this.beltTexture = createBeltTexture();
     this.addFloor();
     this.addTiles();
     this.addGoods();
@@ -60,18 +55,35 @@ export class StoreModel {
       .map((fountain) => new FountainModel(fountain, floor.heightAt(fountain.x, fountain.z)));
     this.rideModels = floor.rides.map(createRideModel);
     this.airship = new Airship(floor, floor.store.airship);
-    this.moving = [...this.fountains, ...this.rideModels, this.airship];
-    this.moving.forEach(({ object }) => this.object.add(object));
+    this.escalators = floor.store.ramps.flatMap((ramp) =>
+      ramp.columns.map((column) => new EscalatorModel(floor, column, ramp)),
+    );
+    this.landmarks = floor.store.departments.map(
+      (department) => new Landmark(floor, department, SHELF_HEIGHT),
+    );
+    this.moving = [
+      ...this.fountains,
+      ...this.rideModels,
+      ...this.escalators,
+      ...this.landmarks,
+      this.airship,
+    ];
+    this.signposts = floor.findTiles('I').map((post) => new Signpost(floor, post));
+    [...this.moving, ...this.signposts].forEach(({ object }) => this.object.add(object));
   }
 
   update(dt) {
-    this.beltTexture.offset.y -= dt * 1.3;
     this.moving.forEach((model) => model.update(dt));
+  }
+
+  /** Turns the signs towards one camera and clears its view. */
+  prepareFor(camera) {
+    [...this.landmarks, ...this.signposts].forEach((model) => model.prepareFor(camera));
   }
 
   addFloor() {
     const { columns, rows, store } = this.floor;
-    this.shopFronts = createShopFronts(this.theme.wall);
+    this.walls = new Walls(this.floor);
     const ground = { columns: [0, columns - 1], rows: [0, rows - 1], height: 0 };
     this.addStorey({ ...ground, tiles: this.theme.floor });
     store.platforms.forEach((platform) => this.addStorey(platform));
@@ -104,8 +116,11 @@ export class StoreModel {
     return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.4 });
   }
 
-  /** A block of floor with a tiled top; the sides of blocks above ground are shop fronts. */
-  addStorey({ columns: [left, right], rows: [first, last], height, tiles }) {
+  /** A block of floor with a tiled top. */
+  addStorey(storey) {
+    const { height, tiles } = storey;
+    const [left, right] = storey.columns;
+    const [first, last] = storey.rows;
     const width = (right - left + 1) * TILE_SIZE;
     const depth = (last - first + 1) * TILE_SIZE;
     const x = left * TILE_SIZE + width / 2;
@@ -118,21 +133,10 @@ export class StoreModel {
     }
     this.object.add(top);
     if (height === 0) return;
-    this.addWallsAround({ x, z, width, depth, height, outward: 1 });
     this.object.add(
+      ...this.walls.createStoreySides(storey),
       box([width + 0.1, 0.25, depth + 0.1], this.theme.trim, [x, height - 0.15, z], 0),
     );
-  }
-
-  /** Shop fronts on all four sides of a block, seen from outside (1) or from inside (-1). */
-  addWallsAround({ x, z, width, depth, height, outward }) {
-    const sides = [
-      { x, z: z + (outward * depth) / 2, turn: 0, width },
-      { x, z: z - (outward * depth) / 2, turn: Math.PI, width },
-      { x: x + (outward * width) / 2, z, turn: Math.PI / 2, width: depth },
-      { x: x - (outward * width) / 2, z, turn: -Math.PI / 2, width: depth },
-    ];
-    this.object.add(...sides.map((side) => wallFace(this.shopFronts, { ...side, height })));
   }
 
   /** Moves whatever `build` adds onto the storey the tile belongs to. */
@@ -145,9 +149,7 @@ export class StoreModel {
 
   addTiles() {
     const parts = new THREE.Group();
-    const belt = new THREE.MeshStandardMaterial({ map: this.beltTexture, roughness: 0.8 });
-    const surfaces = { X: glow(0x3ecf7a, 0.3) };
-    const beltTurns = { '^': 0, v: Math.PI };
+    const checkoutLane = glow(0x3ecf7a, 0.3);
     const builders = {
       S: (target, x, z) => {
         this.addShelf(target, x, z);
@@ -161,23 +163,13 @@ export class StoreModel {
       if (tile in builders) {
         this.buildOnStorey(parts, x, z, (target) => builders[tile](target, x, z));
       }
-      if (tile in surfaces) this.addSurface(surfaces[tile], x, z, 0);
-      if (tile in beltTurns) this.addSurface(belt, x, z, beltTurns[tile]);
+      if (tile === 'X') {
+        const lift = this.floor.heightAt(x, z) + 0.03;
+        this.object.add(flatPlane(TILE_SIZE, TILE_SIZE, checkoutLane, x, lift, z));
+      }
     });
     this.addOuterWalls(parts);
     this.object.add(merged(parts, regionOf));
-  }
-
-  /** A tile-sized covering that follows the slope of a ramp. */
-  addSurface(material, x, z, turn) {
-    const lift = 0.03;
-    const half = TILE_SIZE / 2 - 0.001;
-    const north = this.floor.heightAt(x, z - half);
-    const south = this.floor.heightAt(x, z + half);
-    const length = Math.hypot(TILE_SIZE, south - north);
-    const plane = flatPlane(TILE_SIZE, length, material, x, (north + south) / 2 + lift, z);
-    plane.rotation.set(-Math.PI / 2 + Math.atan2(north - south, TILE_SIZE), 0, turn);
-    this.object.add(plane);
   }
 
   /** Railings are planters, now and then with a birch in them. */
@@ -223,7 +215,7 @@ export class StoreModel {
     const top = Math.max(...store.platforms.map(({ height }) => height)) + WALL_HEIGHT;
     const room = { width: width - TILE_SIZE * 2, depth: depth - TILE_SIZE * 2 };
     const middle = { x: width / 2, z: depth / 2 };
-    this.addWallsAround({ ...middle, ...room, height: top, outward: -1 });
+    this.object.add(...this.walls.createOuterWalls(top));
     const { trim } = this.theme;
     for (const side of [0, 1]) {
       const [x, z] = [(side - 0.5) * room.width, (side - 0.5) * room.depth];
@@ -414,25 +406,4 @@ function flatPlane(width, depth, material, x, y, z) {
   plane.position.set(x, y, z);
   plane.receiveShadow = true;
   return plane;
-}
-
-function createBeltTexture() {
-  const texture = canvasTexture(128, 128, (pen, size) => {
-    pen.fillStyle = '#3c3f4a';
-    pen.fillRect(0, 0, size, size);
-    pen.fillStyle = '#ffd45e';
-    for (const top of [0, size / 2]) {
-      pen.beginPath();
-      pen.moveTo(size / 2, top + 8);
-      pen.lineTo(size * 0.8, top + 34);
-      pen.lineTo(size * 0.8, top + 50);
-      pen.lineTo(size / 2, top + 24);
-      pen.lineTo(size * 0.2, top + 50);
-      pen.lineTo(size * 0.2, top + 34);
-      pen.fill();
-    }
-  });
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  return texture;
 }

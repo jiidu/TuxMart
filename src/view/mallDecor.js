@@ -5,10 +5,7 @@ import { TILE_SIZE } from '../sim/constants.js';
 import { shuffled } from '../sim/random.js';
 import { ball, box, canvasTexture, cylinder, group, merged, paint, sign } from './primitives.js';
 
-const STOREY_HEIGHT = 3;
-// One picture of shop fronts covers this many metres of wall and one storey.
-const SHOPS_WIDTH = 40;
-const ADVERT = { width: 4.4, height: 1.65, spacing: 14, middle: 2.3 };
+const ADVERT = { width: 4.4, height: 1.65, spacing: 14, middle: 4 };
 const ADVERT_COLORS = [
   ['#ffd23a', '#b3201c'],
   ['#1f8f8a', '#fff6df'],
@@ -16,105 +13,6 @@ const ADVERT_COLORS = [
   ['#3b3f9e', '#ffe16a'],
 ];
 const FLAG_COLORS = [0xff5a3c, 0xffc22e, 0x19b5a5, 0xfff8e6, 0x9a6bff];
-
-/** A wall material with a row of lit shop fronts, repeated on every storey. */
-export function createShopFronts(wallColor) {
-  const { shops } = TEXTS.signs;
-  const texture = canvasTexture(4096, 308, (pen, width, height) => {
-    const metre = height / STOREY_HEIGHT;
-    const shopWidth = width / shops.length;
-    pen.fillStyle = `#${new THREE.Color(wallColor).getHexString()}`;
-    pen.fillRect(0, 0, width, height);
-    shops.forEach((name, index) => {
-      pen.save();
-      pen.translate(index * shopWidth, 0);
-      drawShop(pen, { name, index, width: shopWidth, height, metre });
-      pen.restore();
-    });
-  });
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  return new THREE.MeshStandardMaterial({
-    map: texture,
-    roughness: 0.7,
-    emissive: 0xffffff,
-    emissiveMap: texture,
-    emissiveIntensity: 0.22,
-  });
-}
-
-function drawShop(pen, { name, index, width, height, metre }) {
-  const [paper, ink] = ADVERT_COLORS[index % ADVERT_COLORS.length];
-  const left = 0.35 * metre;
-  const right = width - left;
-  const top = 0.95 * metre;
-  const bottom = height - 0.3 * metre;
-  // Pillars between the shops.
-  pen.fillStyle = 'rgba(255, 255, 255, 0.16)';
-  pen.fillRect(0, 0, 0.18 * metre, height);
-  pen.fillRect(width - 0.18 * metre, 0, 0.18 * metre, height);
-  const light = pen.createLinearGradient(0, top, 0, bottom);
-  light.addColorStop(0, '#fff3cf');
-  light.addColorStop(1, '#e0a860');
-  pen.fillStyle = light;
-  pen.fillRect(left, top, right - left, bottom - top);
-  drawWindowDisplay(pen, { index, left, right, bottom, metre });
-  // The glass is split by a frame, and the door is on one side.
-  pen.strokeStyle = '#26324a';
-  pen.lineWidth = 0.07 * metre;
-  const door = index % 2 === 0 ? right - metre : left + metre;
-  pen.strokeRect(left, top, right - left, bottom - top);
-  pen.beginPath();
-  pen.moveTo(door, top);
-  pen.lineTo(door, bottom);
-  pen.stroke();
-  const stripes = 12;
-  const stripeWidth = (right - left) / stripes;
-  for (let stripe = 0; stripe < stripes; stripe += 1) {
-    pen.fillStyle = stripe % 2 === 0 ? paper : '#fff8e6';
-    pen.beginPath();
-    pen.rect(left + stripe * stripeWidth, top - 0.1 * metre, stripeWidth, 0.28 * metre);
-    pen.arc(left + (stripe + 0.5) * stripeWidth, top + 0.18 * metre, stripeWidth / 2, 0, Math.PI);
-    pen.fill();
-  }
-  pen.fillStyle = paper;
-  pen.fillRect(left, 0.28 * metre, right - left, 0.56 * metre);
-  pen.fillStyle = ink;
-  pen.font = `900 ${0.42 * metre}px "Arial Narrow", Arial, sans-serif`;
-  pen.textAlign = 'center';
-  pen.textBaseline = 'middle';
-  pen.fillText(name, width / 2, 0.57 * metre, (right - left) * 0.92);
-}
-
-/** Simple silhouettes of whatever the shop sells. */
-function drawWindowDisplay(pen, { index, left, right, bottom, metre }) {
-  const colors = ['#7a4a5e', '#3f6f7d', '#8a5a2e', '#4d5a8f'];
-  const items = 7;
-  for (let item = 0; item < items; item += 1) {
-    const x = left + ((item + 0.5) * (right - left)) / items;
-    const size = (0.22 + ((item * 3 + index) % 4) * 0.07) * metre;
-    pen.fillStyle = colors[(item + index) % colors.length];
-    pen.beginPath();
-    if ((item + index) % 3 === 0) pen.arc(x, bottom - size, size * 0.8, 0, Math.PI * 2);
-    else pen.rect(x - size / 2, bottom - size * 2, size, size * 2);
-    pen.fill();
-  }
-  pen.fillStyle = '#6b4a30';
-  pen.fillRect(left, bottom - 0.14 * metre, right - left, 0.14 * metre);
-}
-
-/** An upright stretch of wall. `turn` 0 faces south; storeys line up with the picture. */
-export function wallFace(material, { x, z, turn, width, height }) {
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-  const { uv } = face.geometry.attributes;
-  for (let index = 0; index < uv.count; index += 1) {
-    uv.setXY(index, (uv.getX(index) * width) / SHOPS_WIDTH, (uv.getY(index) * height) / 3);
-  }
-  face.position.set(x, height / 2, z);
-  face.rotation.y = turn;
-  face.receiveShadow = true;
-  return face;
-}
 
 /** Adverts for real products along the four outer walls. */
 export function createAdverts(floor, random, studio) {
@@ -170,50 +68,6 @@ function createAdvert(productId, [paper, ink], studio) {
     emissiveIntensity: 0.35,
   });
   return new THREE.Mesh(new THREE.PlaneGeometry(ADVERT.width, ADVERT.height), material);
-}
-
-/** Names the departments above the larger blocks of shelves. */
-export function createDepartmentSigns(floor, shelfHeight) {
-  const { departments } = TEXTS.signs;
-  const smallestBlock = 3;
-  const clearance = TILE_SIZE;
-  const isClear = ({ x, z }) =>
-    floor.displays.every((display) => Math.hypot(display.x - x, display.z - z) > clearance);
-  const spots = shelfBlocks(floor)
-    .filter(({ columns }) => columns >= smallestBlock)
-    .filter(isClear);
-  return spots.map(({ x, z }, index) => {
-    const base = floor.heightAt(x, z) + shelfHeight;
-    const options = { width: 2.6, height: 0.55, background: '#fff8e6', color: '#1d5f5b' };
-    const front = sign(departments[index % departments.length], options);
-    front.position.z = 0.04;
-    const back = front.clone();
-    back.position.z = -0.04;
-    back.rotation.y = Math.PI;
-    const posts = merged(
-      group(
-        ...[-1, 1].map((side) => cylinder(0.03, 0.03, 0.9, 0x8a939c, [side * 1.1, -0.45, 0], 6)),
-        box([2.66, 0.61, 0.06], 0x1d5f5b, [0, 0, 0], 0),
-      ),
-    );
-    const result = group(front, back, posts);
-    result.position.set(x, base + 1.05, z);
-    return result;
-  });
-}
-
-/** Rectangles of shelves, found from their north-western corners. */
-function shelfBlocks(floor) {
-  const isShelf = (column, row) => floor.tileAt(column, row) === 'S';
-  return floor
-    .findTiles('S')
-    .filter(({ column, row }) => !isShelf(column - 1, row) && !isShelf(column, row - 1))
-    .map(({ column, row }) => {
-      let [columns, rows] = [1, 1];
-      while (isShelf(column + columns, row)) columns += 1;
-      while (isShelf(column, row + rows)) rows += 1;
-      return { columns, ...floor.centre(column + (columns - 1) / 2, row + (rows - 1) / 2) };
-    });
 }
 
 /** Strings of little flags hanging between two points. */

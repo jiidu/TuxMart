@@ -1,3 +1,4 @@
+import { DEPARTMENT_BY_ID } from '../data/departments.js';
 import { RACER_COLORS } from '../view/racerModel.js';
 import { cssColor, element } from './dom.js';
 
@@ -5,6 +6,7 @@ const TILE_PIXELS = 12;
 const TILE_COLORS = {
   '#': '#1d2433',
   S: '#7b88a3',
+  I: '#7b88a3',
   C: '#1f8f55',
   X: '#3ecf7a',
   R: '#79b356',
@@ -14,7 +16,7 @@ const FLOOR_COLOR = '#f7f0dc';
 const BELT_COLOR = '#c9c2b0';
 const RIDE_COLORS = { vacuum: '#e0453a', catapult: '#9a5bd6' };
 
-/** A small map that shows the store, the racers and the products one player still needs. */
+/** A small map with the departments in their colours, the racers and whatever lies on the floor. */
 export class Minimap {
   constructor(match, racer) {
     this.match = match;
@@ -32,7 +34,9 @@ export class Minimap {
     const pen = this.background.getContext('2d');
     this.match.floor.forEachTile((tile, column, row) => {
       const isBelt = '^v'.includes(tile);
-      pen.fillStyle = TILE_COLORS[tile] ?? (isBelt ? BELT_COLOR : FLOOR_COLOR);
+      const department = tile === 'S' && this.match.floor.departmentAt(column, row);
+      const shelfColor = department && cssColor(DEPARTMENT_BY_ID[department.id].color);
+      pen.fillStyle = shelfColor || (TILE_COLORS[tile] ?? (isBelt ? BELT_COLOR : FLOOR_COLOR));
       pen.fillRect(column * TILE_PIXELS, row * TILE_PIXELS, TILE_PIXELS, TILE_PIXELS);
     });
     this.match.floor.rides.forEach((ride) => this.drawRide(pen, ride));
@@ -60,11 +64,9 @@ export class Minimap {
   draw() {
     const { match, racer, pen } = this;
     pen.drawImage(this.background, 0, 0);
-    for (const display of match.floor.displays) {
-      if (match.rules.isOnOffer(display.productId)) this.dot(display, 7, '#ff9d00');
-    }
     match.floorItems.forEach((item) => this.dot(item, 5, '#ff5a3c'));
     match.robots.forEach((robot) => this.dot(robot, 5, '#6b7280'));
+    if (racer.parkedCart) this.dot(racer.parkedCart, 7, '#ffffff');
     for (const other of match.racers) {
       this.dot(other, other === racer ? 9 : 6, cssColor(RACER_COLORS[other.id]));
     }

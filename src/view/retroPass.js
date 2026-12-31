@@ -54,7 +54,8 @@ export class RetroPass {
     this.camera = new THREE.Camera();
   }
 
-  render(renderer, scene, cameras) {
+  /** `prepare` is called with each camera right before it draws the scene. */
+  render(renderer, scene, cameras, prepare) {
     const height = VERTICAL_PIXELS;
     const width = Math.round((height * window.innerWidth) / window.innerHeight);
     renderer.setPixelRatio(1);
@@ -64,6 +65,7 @@ export class RetroPass {
     cameras.forEach((camera, index) => {
       this.target.viewport.set(index * share, 0, share, height);
       this.target.scissor.set(index * share, 0, share, height);
+      prepare(camera);
       renderer.setRenderTarget(this.target);
       renderer.render(scene, camera);
     });

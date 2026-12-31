@@ -17,7 +17,7 @@ const CAMERAS = {
 };
 const CAMERA_FOLLOW_RATE = 5;
 // Indoor air for the retro look: the far end of the store fades into the dark.
-const RETRO_FOG = { near: 14, far: 48, brightness: 0.22 };
+const RETRO_FOG = { near: 24, far: 85, brightness: 0.22 };
 const FIELD_OF_VIEW = { normal: 58, fast: 68 };
 const FLOOR_BOUNCE_COLOR = 0xb8b0a8;
 // Only the surroundings of the player who is being drawn cast shadows.
@@ -282,7 +282,9 @@ export class MatchView {
       camera.updateProjectionMatrix();
     }
     if (this.retroPass) {
-      this.retroPass.render(renderer, scene, cameras);
+      this.retroPass.render(renderer, scene, cameras, (camera) =>
+        this.storeModel.prepareFor(camera),
+      );
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.graphics.maxPixelRatio));
@@ -293,6 +295,7 @@ export class MatchView {
       renderer.setScissor(index * width, 0, width, innerHeight);
       const { racer, heading } = this.players[index];
       if (this.graphics.shadows) this.aimSun({ x: racer.x, z: racer.z, heading });
+      this.storeModel.prepareFor(camera);
       renderer.render(scene, camera);
     });
   }
