@@ -8,6 +8,7 @@ import { MALL } from './data/mall.js';
 import { TEXTS } from './data/texts.js';
 import { InputReader } from './input/input.js';
 import { MatchSession } from './matchSession.js';
+import { Floor } from './sim/floor.js';
 import { Match } from './sim/match.js';
 import { shuffled } from './sim/random.js';
 import { navigateWithArrows } from './ui/arrowKeys.js';
@@ -15,6 +16,7 @@ import { createPauseDialog, createResultsDialog } from './ui/dialogs.js';
 import { element } from './ui/dom.js';
 import { createMenu } from './ui/menu.js';
 import { CharacterStage } from './view/characterStage.js';
+import { StoreModel } from './view/storeModel.js';
 import { Studio } from './view/studio.js';
 
 const RACERS_PER_MATCH = 4;
@@ -28,8 +30,9 @@ class Game {
     this.speed = Number(parameters.get('speed')) || 1;
     this.ui = ui;
     this.renderer = createRenderer(canvas);
-    this.stage = new CharacterStage(this.renderer);
     this.studio = new Studio();
+    this.storeModel = new StoreModel(new Floor(MALL), this.studio);
+    this.stage = null;
     this.images = this.studio.createThumbnails();
     this.input = new InputReader();
     this.sound = new Sound();
@@ -59,11 +62,26 @@ class Game {
     this.sound.stopMusic();
     this.menu = createMenu(this.images, {
       onStart: (config) => this.startGame(config),
-      onCharacters: (characterIds) => this.stage.show(characterIds),
+      onPreview: (choices) => this.showStage(choices),
     });
     this.ui.replaceChildren(this.menu);
     // The keyboard works right away, without a click first.
     this.menu.querySelector('[type=submit]').focus();
+  }
+
+  /** The mall behind the menu, drawn with the graphics that are being chosen. */
+  showStage({ characterIds, graphics: graphicsId }) {
+    const graphics = GRAPHICS.find(({ id }) => id === graphicsId);
+    if (this.stage?.graphics !== graphics) {
+      this.closeStage();
+      this.stage = new CharacterStage(this.renderer, this.storeModel, graphics);
+    }
+    this.stage.show(characterIds);
+  }
+
+  closeStage() {
+    this.stage?.dispose();
+    this.stage = null;
   }
 
   startGame(config) {
@@ -84,6 +102,7 @@ class Game {
 
   startMatch() {
     this.closeSession();
+    this.closeStage();
     const { entrants } = this.config;
     const match = new Match({
       store: MALL,
@@ -91,10 +110,11 @@ class Game {
       seed: Math.floor(Math.random() * 2 ** 32),
     });
     const graphics = GRAPHICS.find(({ id }) => id === this.config.graphics);
-    const { renderer, studio, input, sound, images, isDemo, speed } = this;
+    const { renderer, storeModel, studio, input, sound, images, isDemo, speed } = this;
     this.session = new MatchSession({
       match,
       renderer,
+      storeModel,
       studio,
       input,
       sound,

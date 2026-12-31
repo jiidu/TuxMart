@@ -16,9 +16,9 @@ const DEFAULT_CHOICES = {
 };
 
 /**
- * `onCharacters` is called with the chosen characters at first and whenever they change.
+ * `onPreview` is called with the chosen characters and graphics at first and after every change.
  */
-export function createMenu(images, { onStart, onCharacters }) {
+export function createMenu(images, { onStart, onPreview }) {
   const { menu, difficulties, graphics } = TEXTS;
   const choices = { ...DEFAULT_CHOICES, ...load('choices', {}) };
   repairCharacters(choices);
@@ -30,7 +30,8 @@ export function createMenu(images, { onStart, onCharacters }) {
     { className: 'menu' },
     element(
       'div',
-      { className: 'menu-main' },
+      { className: 'flyer' },
+      element('div', { className: 'awning' }),
       element('h1', {}, 'TuxMart'),
       element('p', { className: 'tagline' }, menu.tagline),
       element(
@@ -41,12 +42,12 @@ export function createMenu(images, { onStart, onCharacters }) {
       ),
       ...[0, 1].map((player) => characterPicker(player, choices, images, bios[player])),
       element('button', { type: 'submit', className: 'primary' }, menu.start),
-    ),
-    element(
-      'footer',
-      { className: 'menu-footer' },
-      controls(),
-      choiceGroup(menu.graphics, 'graphics', GRAPHICS, choices, nameOnly(graphics)),
+      element(
+        'footer',
+        { className: 'menu-footer' },
+        controls(),
+        choiceGroup(menu.graphics, 'graphics', GRAPHICS, choices, nameOnly(graphics)),
+      ),
     ),
   );
 
@@ -59,7 +60,7 @@ export function createMenu(images, { onStart, onCharacters }) {
       const { name, bio: story } = TEXTS.characters[choices[`character${player}`]];
       bio.replaceChildren(element('strong', {}, name), ` ${story}`);
     });
-    onCharacters(chosenCharacters());
+    onPreview({ characterIds: chosenCharacters(), graphics: choices.graphics });
   };
   form.addEventListener('change', () => {
     update();

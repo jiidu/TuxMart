@@ -13,9 +13,20 @@ const FAST_FORWARD = 8;
 /** Connects one running match to its inputs, view, sounds and overlay. */
 export class MatchSession {
   /** @param options.isDemo lets computer drivers play for the humans too */
-  constructor({ match, renderer, studio, input, sound, images, graphics, isDemo, speed }) {
+  constructor({
+    match,
+    renderer,
+    storeModel,
+    studio,
+    input,
+    sound,
+    images,
+    graphics,
+    isDemo,
+    speed,
+  }) {
     Object.assign(this, { match, input, sound, isDemo, speed });
-    this.view = new MatchView(renderer, match, graphics, studio);
+    this.view = new MatchView(renderer, match, graphics, storeModel);
     this.hud = new Hud(match, images, studio);
     this.unusedSeconds = 0;
     this.isPaused = false;

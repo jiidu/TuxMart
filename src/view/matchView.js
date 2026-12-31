@@ -3,12 +3,10 @@ import { TILE_SIZE } from '../sim/constants.js';
 import { clamp } from '../sim/floor.js';
 import { Guide } from './guide.js';
 import { Particles } from './particles.js';
-import { setFlatShading } from './primitives.js';
 import { createProduct } from './productModels.js';
 import { createPowerupBox, createPuddle, createRobot } from './propModels.js';
 import { RACER_COLORS, RacerModel } from './racerModel.js';
-import { RetroPass } from './retroPass.js';
-import { StoreModel } from './storeModel.js';
+import { StoreScene } from './storeScene.js';
 
 const CAMERAS = {
   modern: { distance: 6.4, height: 5.4, lookAhead: 2.6, lookHeight: 0.9 },
@@ -16,34 +14,23 @@ const CAMERAS = {
   retro: { distance: 5.2, height: 3.7, lookAhead: 3.2, lookHeight: 1.1 },
 };
 const CAMERA_FOLLOW_RATE = 5;
-// Indoor air for the retro look: the far end of the store fades into the dark.
-const RETRO_FOG = { near: 24, far: 85, brightness: 0.22 };
 const FIELD_OF_VIEW = { normal: 58, fast: 68 };
-const FLOOR_BOUNCE_COLOR = 0xb8b0a8;
-// Only the surroundings of the player who is being drawn cast shadows.
-const SHADOWS = { pixels: 2048, reach: 34, ahead: 14 };
-const SUN_OFFSET = new THREE.Vector3(-20, 40, 28);
 const CONFETTI = [0xff5a3c, 0x19b5a5, 0xffc22e, 0x9a6bff, 0xffffff];
 
 /** Draws a match: reads the simulation state every frame and reacts to its events. */
 export class MatchView {
-  constructor(renderer, match, graphics, studio) {
-    this.renderer = renderer;
+  constructor(renderer, match, graphics, storeModel) {
     this.graphics = graphics;
     this.match = match;
     this.time = 0;
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(match.floor.store.theme.sky);
-    if (graphics.retro) this.addFog();
-    this.addLights();
-    this.storeModel = new StoreModel(match.floor, studio);
+    this.storeModel = storeModel;
+    this.storeScene = new StoreScene(renderer, storeModel, graphics);
     this.particles = new Particles();
     this.racerModels = match.racers.map((racer) => new RacerModel(racer, match.floor));
     this.robotModels = match.robots.map(createRobot);
     this.powerupModels = match.powerups.map(createPowerupBox);
     this.looseModels = new Map();
-    this.scene.add(
-      this.storeModel.object,
+    this.storeScene.add(
       this.particles.object,
       ...this.racerModels.map((model) => model.object),
       ...this.robotModels,
@@ -51,9 +38,6 @@ export class MatchView {
     );
     this.racerModels.forEach((model) => model.useBlobShadows(!graphics.shadows));
     this.players = this.createPlayers();
-    setFlatShading(this.scene, Boolean(graphics.retro));
-    this.retroPass = graphics.retro ? new RetroPass() : null;
-    renderer.domElement.classList.toggle('pixelated', Boolean(graphics.retro));
   }
 
   createPlayers() {
@@ -63,53 +47,9 @@ export class MatchView {
       const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW.normal, 1, 0.1, 160);
       camera.layers.enable(layer);
       const guide = new Guide(this.match, racer, layer);
-      this.scene.add(guide.object);
+      this.storeScene.add(guide.object);
       return { racer, camera, guide, heading: racer.heading, shake: 0, base: 0, distance: 5 };
     });
-  }
-
-  addFog() {
-    const color = new THREE.Color(this.match.floor.store.theme.wall);
-    color.multiplyScalar(RETRO_FOG.brightness);
-    this.scene.background = color;
-    this.scene.fog = new THREE.Fog(color, RETRO_FOG.near, RETRO_FOG.far);
-  }
-
-  addLights() {
-    const { theme } = this.match.floor.store;
-    this.scene.add(new THREE.HemisphereLight(0xffffff, FLOOR_BOUNCE_COLOR, theme.ambient));
-    const { pixels, reach } = SHADOWS;
-    const sun = new THREE.DirectionalLight(0xfff3df, theme.sun);
-    sun.castShadow = this.graphics.shadows;
-    sun.shadow.mapSize.set(pixels, pixels);
-    sun.shadow.normalBias = 0.05;
-    Object.assign(sun.shadow.camera, {
-      left: -reach,
-      right: reach,
-      top: reach,
-      bottom: -reach,
-      near: 1,
-      far: 120,
-    });
-    this.sun = sun;
-    this.sunSide = new THREE.Vector3(0, 1, 0).cross(SUN_OFFSET).normalize();
-    this.sunUp = SUN_OFFSET.clone().cross(this.sunSide).normalize();
-    this.aimSun({ x: this.match.floor.width / 2, z: this.match.floor.depth / 2, heading: 0 });
-    this.scene.add(sun, sun.target);
-  }
-
-  /** Moves the shadows to where a racer is looking. */
-  aimSun({ x, z, heading }) {
-    const { reach, pixels, ahead } = SHADOWS;
-    const { target, position } = this.sun;
-    target.position.set(x - Math.sin(heading) * ahead, 0, z - Math.cos(heading) * ahead);
-    // Moving by whole shadow pixels keeps the edges of the shadows from crawling.
-    const pixel = (reach * 2) / pixels;
-    for (const axis of [this.sunSide, this.sunUp]) {
-      const along = target.position.dot(axis);
-      target.position.addScaledVector(axis, Math.round(along / pixel) * pixel - along);
-    }
-    position.copy(target.position).add(SUN_OFFSET);
   }
 
   handleEvent(event) {
@@ -201,15 +141,14 @@ export class MatchView {
     const present = new Set([...puddles, ...floorItems]);
     for (const [thing, model] of this.looseModels) {
       if (present.has(thing)) continue;
-      this.scene.remove(model);
+      this.storeScene.remove(model);
       this.looseModels.delete(thing);
     }
     for (const thing of present) {
       if (!this.looseModels.has(thing)) {
         const model = thing.productId ? createProduct(thing.productId, 0.75) : createPuddle();
-        setFlatShading(model, Boolean(this.graphics.retro));
         this.looseModels.set(thing, model);
-        this.scene.add(model);
+        this.storeScene.add(model);
       }
       const hop = Math.abs(Math.sin(thing.age * 5)) * Math.max(0, 1 - thing.age);
       const model = this.looseModels.get(thing);
@@ -273,40 +212,15 @@ export class MatchView {
   }
 
   render() {
-    const { innerWidth, innerHeight } = window;
-    const { renderer, scene } = this;
-    const cameras = this.players.map(({ camera }) => camera);
-    const width = innerWidth / cameras.length;
-    for (const camera of cameras) {
-      camera.aspect = width / innerHeight;
-      camera.updateProjectionMatrix();
-    }
-    if (this.retroPass) {
-      this.retroPass.render(renderer, scene, cameras, (camera) =>
-        this.storeModel.prepareFor(camera),
-      );
-      return;
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.graphics.maxPixelRatio));
-    renderer.setSize(innerWidth, innerHeight, false);
-    renderer.setScissorTest(true);
-    cameras.forEach((camera, index) => {
-      renderer.setViewport(index * width, 0, width, innerHeight);
-      renderer.setScissor(index * width, 0, width, innerHeight);
-      const { racer, heading } = this.players[index];
-      if (this.graphics.shadows) this.aimSun({ x: racer.x, z: racer.z, heading });
-      this.storeModel.prepareFor(camera);
-      renderer.render(scene, camera);
-    });
+    this.storeScene.render(
+      this.players.map(({ camera, racer, heading }) => ({
+        camera,
+        place: { x: racer.x, z: racer.z, heading },
+      })),
+    );
   }
 
-  /** Frees GPU memory. Shared materials and product geometry are simply uploaded again. */
   dispose() {
-    this.retroPass?.dispose();
-    this.scene.traverse((part) => {
-      part.geometry?.dispose();
-      part.material?.map?.dispose();
-      part.shadow?.dispose();
-    });
+    this.storeScene.dispose();
   }
 }
