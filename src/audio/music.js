@@ -3,56 +3,70 @@ import { TUNE } from './tune.js';
 const STEPS_PER_BAR = 16;
 const SCHEDULE_AHEAD_SECONDS = 0.2;
 const TIMER_MILLISECONDS = 60;
-// Every second sixteenth comes a little late, which makes the rhythm bounce.
-const SWING = 0.18;
 const HURRY = 1.16;
-const BARS_PER_SECTION = 8;
+// Takes the edge off everything, as if it came from small speakers in the ceiling.
+const CEILING_SPEAKER_HERTZ = 3200;
+const ECHO = { seconds: 1.4, volume: 0.25 };
 
 // `harmonics` are [multiple of the pitch, share of the volume].
 const INSTRUMENTS = {
-  marimba: { type: 'sine', harmonics: [[1, 1], [4, 0.22]], cutoff: 5000, volume: 0.42, ring: 1.3 }, // prettier-ignore
-  brass: { type: 'sawtooth', harmonics: [[1, 1], [1.006, 0.7]], cutoff: 1500, volume: 0.15, ring: 1 }, // prettier-ignore
-  whistle: {
-    type: 'triangle',
+  electricPiano: { harmonics: [[1, 1], [2, 0.2], [3, 0.05]], cutoff: 1400, volume: 0.13, attack: 0.012, ring: 1.6 }, // prettier-ignore
+  vibraphone: { harmonics: [[1, 1], [4, 0.06]], cutoff: 2600, volume: 0.24, attack: 0.01, ring: 1.5 }, // prettier-ignore
+  flute: { harmonics: [[1, 1], [2, 0.1]], cutoff: 1800, volume: 0.2, attack: 0.07, ring: 1.2 }, // prettier-ignore
+  bass: {
     harmonics: [
       [1, 1],
-      [2, 0.12],
+      [2, 0.3],
     ],
-    cutoff: 3200,
-    volume: 0.3,
+    cutoff: 500,
+    volume: 0.42,
+    attack: 0.015,
     ring: 1,
   },
-  organ: { type: 'triangle', harmonics: [[1, 1], [2, 0.3]], cutoff: 1800, volume: 0.11, ring: 0.8 }, // prettier-ignore
-  bass: {
-    type: 'triangle',
-    harmonics: [
-      [1, 1],
-      [2, 0.25],
-    ],
-    cutoff: 700,
-    volume: 0.5,
-    ring: 0.9,
-  },
 };
-// Bass notes as [step, semitones above the root].
+// Bossa nova. Bass notes are [step, semitones above the root, length in steps].
 const BASS_LINE = [
-  [0, 0],
-  [3, 0],
-  [4, 12],
-  [6, 7],
-  [8, 0],
-  [11, 0],
-  [12, 12],
-  [14, 7],
+  [0, 0, 6],
+  [6, 7, 2],
+  [8, 7, 6],
+  [14, 0, 2],
 ];
-const KICKS = [0, 6, 8];
-const SNARES = [4, 12];
-const FILL = [10, 12, 13, 14, 15];
+// The chords fall on different steps in every other bar.
+const CHORD_STEPS = [
+  [0, 6, 12],
+  [4, 10],
+];
+const CHORD_LENGTH = 3;
+const RIM_STEPS = [
+  [0, 6, 12],
+  [4, 10],
+];
+const KICKS = [0, 8];
 
-/** Plays the race tune in a loop with simple oscillators. */
+/** Plays the tune of the mall in a loop with simple oscillators. */
 export class Music {
   constructor(context, output, noise) {
-    Object.assign(this, { context, output, noise });
+    Object.assign(this, { context, noise });
+    this.output = context.createBiquadFilter();
+    this.output.frequency.value = CEILING_SPEAKER_HERTZ;
+    this.output.connect(output);
+    this.addEcho(output);
+  }
+
+  /** The echo of a large hall is noise that dies away. */
+  addEcho(output) {
+    const { sampleRate } = this.context;
+    const buffer = this.context.createBuffer(1, sampleRate * ECHO.seconds, sampleRate);
+    const samples = buffer.getChannelData(0);
+    const noise = this.noise.getChannelData(0);
+    for (let index = 0; index < samples.length; index += 1) {
+      samples[index] = noise[index % noise.length] * (1 - index / samples.length) ** 3;
+    }
+    const echo = this.context.createConvolver();
+    echo.buffer = buffer;
+    const volume = this.context.createGain();
+    volume.gain.value = ECHO.volume;
+    this.output.connect(echo).connect(volume).connect(output);
   }
 
   start({ tempo }) {
@@ -77,8 +91,7 @@ export class Music {
     // A background tab pauses the timer; skip what was missed instead of playing it all at once.
     this.nextStepTime = Math.max(this.nextStepTime, this.context.currentTime);
     while (this.nextStepTime < horizon) {
-      const delay = this.position % 2 === 1 ? this.stepSeconds * SWING : 0;
-      this.playStep(this.position, this.nextStepTime + delay);
+      this.playStep(this.position, this.nextStepTime);
       this.position = (this.position + 1) % (TUNE.length * STEPS_PER_BAR);
       this.nextStepTime += this.stepSeconds;
     }
@@ -91,29 +104,29 @@ export class Music {
     const note = bar.notes.find((candidate) => candidate.step === step);
     if (note) this.play(bar.lead, note.pitch, time, note.steps);
     const bass = BASS_LINE.find(([bassStep]) => bassStep === step);
-    if (bass) this.play('bass', bar.bass + bass[1], time, 2);
-    if (step % 4 === 2) bar.chord.forEach((pitch) => this.play('organ', pitch, time, 1.4));
-    this.playDrums(step, barIndex % BARS_PER_SECTION === BARS_PER_SECTION - 1, time);
+    if (bass) this.play('bass', bar.bass + bass[1], time, bass[2]);
+    if (CHORD_STEPS[barIndex % 2].includes(step)) {
+      bar.chord.forEach((pitch) => this.play('electricPiano', pitch, time, CHORD_LENGTH));
+    }
+    this.playDrums(step, barIndex, time);
   }
 
-  playDrums(step, isLastBar, time) {
+  playDrums(step, barIndex, time) {
     if (KICKS.includes(step)) this.kick(time);
-    const isFill = isLastBar && FILL.includes(step);
-    if (SNARES.includes(step) || isFill) this.click(time, 1600, 0.11, 0.26);
-    if (step % 2 === 0) this.click(time, 8000, step % 4 === 2 ? 0.06 : 0.025, 0.07);
+    if (RIM_STEPS[barIndex % 2].includes(step)) this.click(time, 1800, 0.04, 0.07);
+    if (step % 2 === 0) this.click(time, 6000, 0.05, step % 4 === 2 ? 0.05 : 0.025);
   }
 
   play(instrument, pitch, time, steps) {
-    const { type, harmonics, cutoff, volume, ring } = INSTRUMENTS[instrument];
+    const { harmonics, cutoff, volume, attack, ring } = INSTRUMENTS[instrument];
     const frequency = 440 * 2 ** ((pitch - 69) / 12);
     const seconds = steps * this.stepSeconds * ring;
     const filter = this.context.createBiquadFilter();
     filter.frequency.value = cutoff;
-    filter.connect(this.fadeOut(time, seconds, volume));
+    filter.connect(this.fadeOut(time, seconds, volume, attack));
     for (const [multiple, share] of harmonics) {
       const oscillator = this.context.createOscillator();
       const gain = this.context.createGain();
-      oscillator.type = type;
       oscillator.frequency.value = frequency * multiple;
       gain.gain.value = share;
       oscillator.connect(gain).connect(filter);
@@ -124,9 +137,9 @@ export class Music {
 
   kick(time) {
     const oscillator = this.context.createOscillator();
-    oscillator.frequency.setValueAtTime(130, time);
+    oscillator.frequency.setValueAtTime(90, time);
     oscillator.frequency.exponentialRampToValueAtTime(45, time + 0.12);
-    oscillator.connect(this.fadeOut(time, 0.18, 0.7));
+    oscillator.connect(this.fadeOut(time, 0.18, 0.3));
     oscillator.start(time);
     oscillator.stop(time + 0.18);
   }
@@ -143,8 +156,7 @@ export class Music {
   }
 
   /** A short attack avoids clicks at the start of a note. */
-  fadeOut(time, seconds, volume) {
-    const attack = 0.006;
+  fadeOut(time, seconds, volume, attack = 0.006) {
     const gain = this.context.createGain();
     gain.gain.setValueAtTime(0.001, time);
     gain.gain.linearRampToValueAtTime(volume, time + attack);

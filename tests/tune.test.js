@@ -9,6 +9,11 @@ test('pitches are read as MIDI notes', () => {
 test('every bar of the tune is full and stays in a comfortable range', () => {
   TUNE.forEach(({ length, notes }, index) => {
     assert.equal(length, 16, `bar ${index}`);
-    notes.forEach(({ pitch }) => assert.ok(pitch >= pitchOf('F4') && pitch <= pitchOf('B5')));
+    notes.forEach(({ pitch }) => assert.ok(pitch >= pitchOf('D4') && pitch <= pitchOf('D5')));
   });
+});
+
+test('the melody rests for whole sections', () => {
+  const silentBars = TUNE.filter(({ notes }) => notes.length === 0);
+  assert.ok(silentBars.length >= TUNE.length / 2);
 });

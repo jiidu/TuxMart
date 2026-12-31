@@ -1,48 +1,36 @@
-// The race tune, written for this game. A bar has 16 steps, and notes are written as
-// pitch:steps, with "-" for a rest. Chords are the pitches of the accompaniment, root first.
+// Easy listening for a shopping mall, written for this game. A bar has 16 steps, and notes are
+// written as pitch:steps, with "-" for a rest. Chords start with the bass note.
 const BARS = {
-  verse: [
-    ['C3 E4 G4', 'G4:3 C5:3 E5:2 D5:2 C5:2 E5:4'],
-    ['A2 E4 A4', 'A4:3 C5:3 E5:2 D5:4 -:4'],
-    ['F2 F4 A4', 'F4:3 A4:3 C5:2 D5:2 C5:2 A4:4'],
-    ['G2 D4 B4', 'B4:3 D5:3 G5:2 F5:4 -:4'],
-    ['C3 E4 G4', 'E5:3 G5:3 E5:2 C5:2 D5:2 E5:4'],
-    ['A2 E4 A4', 'C5:3 E5:3 A5:2 G5:4 E5:4'],
-    ['G2 F4 B4', 'F5:3 E5:3 D5:2 G5:3 F5:3 D5:2'],
-    ['C3 E4 G4', 'C5:6 G4:2 C5:4 -:4'],
+  stroll: [
+    ['F2 A3 C4 E4', '-:4 A4:4 C5:8'],
+    ['D2 F3 A3 C4', '-:4 A4:4 F4:8'],
+    ['G2 A#3 D4 F4', '-:4 G4:4 A#4:6 A4:2'],
+    ['C2 A#3 D4 E4', 'G4:12 -:4'],
+    ['A2 G3 C4 E4', '-:4 G4:4 C5:8'],
+    ['D2 F#3 C4 E4', '-:4 A4:4 F#4:8'],
+    ['G2 A#3 D4 F4', 'A#4:6 A4:2 G4:4 D4:4'],
+    ['C2 A#3 D4 E4', 'E4:12 -:4'],
   ],
-  chorus: [
-    ['F2 F4 A4', 'A5:4 -:2 F5:2 A5:2 G5:2 F5:4'],
-    ['G2 D4 B4', 'G5:4 -:2 D5:2 G5:2 F5:2 D5:4'],
-    ['E2 E4 G4', 'E5:3 G5:3 B5:2 A5:2 G5:2 E5:4'],
-    ['A2 E4 A4', 'A5:6 G5:2 E5:4 -:4'],
-    ['F2 F4 A4', 'F5:2 F5:2 A5:4 G5:2 F5:2 C5:4'],
-    ['G2 D4 B4', 'D5:2 D5:2 G5:4 F5:2 D5:2 B4:4'],
-    ['C3 E4 G4', 'C5:3 E5:3 G5:2 E5:8'],
-    ['G2 F4 B4', 'D5:4 F5:4 B4:4 -:4'],
-  ],
-  bridge: [
-    ['G#2 D#4 G#4', 'C5:6 D#5:2 G#5:8'],
-    ['A#2 F4 A#4', 'D5:6 F5:2 A#5:8'],
-    ['C3 E4 G4', 'G5:3 E5:3 G5:2 E5:4 C5:4'],
-    ['C3 E4 G4', '-:8 G4:2 A4:2 B4:2 C5:2'],
-    ['G#2 D#4 G#4', 'D#5:6 C5:2 G#4:8'],
-    ['A#2 F4 A#4', 'F5:6 D5:2 A#4:8'],
-    ['G2 D4 B4', 'B4:2 D5:2 G5:4 F5:2 D5:2 B4:4'],
-    ['G2 F4 B4', 'G4:2 -:2 G4:2 -:2 B4:2 D5:2 F5:4'],
+  window: [
+    ['A#2 A3 D4 F4', 'D5:8 -:4 C5:4'],
+    ['A#2 G#3 C#4 F4', 'C#5:8 -:8'],
+    ['A2 G3 C4 E4', 'C5:8 -:4 A4:4'],
+    ['D2 F#3 C4 E4', 'A4:8 -:8'],
+    ['G2 A#3 D4 F4', 'A#4:6 A4:2 G4:8'],
+    ['C2 A#3 D4 E4', '-:4 E4:4 G4:8'],
+    ['F2 A3 C4 E4', 'F4:12 -:4'],
+    ['C2 A#3 D4 F4', '-:16'],
   ],
 };
 
-// Long enough not to wear thin; `lead` is the instrument that carries the melody.
+// `lead` carries the melody. Every other section has none, which gives the ears a rest.
 const FORM = [
-  { section: 'verse', lead: 'marimba' },
-  { section: 'verse', lead: 'brass' },
-  { section: 'chorus', lead: 'brass' },
-  { section: 'bridge', lead: 'marimba' },
-  { section: 'verse', lead: 'whistle' },
-  { section: 'chorus', lead: 'marimba' },
-  { section: 'bridge', lead: 'whistle' },
-  { section: 'chorus', lead: 'brass' },
+  { section: 'stroll', lead: null },
+  { section: 'stroll', lead: 'vibraphone' },
+  { section: 'window', lead: null },
+  { section: 'window', lead: 'flute' },
+  { section: 'stroll', lead: null },
+  { section: 'window', lead: 'vibraphone' },
 ];
 
 const PITCH_CLASSES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -62,7 +50,7 @@ function readBar([chord, melody], lead) {
     return note.pitch === null ? [] : [note];
   });
   const [bass, ...chordPitches] = chord.split(' ').map(pitchOf);
-  return { lead, bass, chord: chordPitches, notes, length: step };
+  return { lead, bass, chord: chordPitches, notes: lead ? notes : [], length: step };
 }
 
 /** All bars in playing order: { lead, bass, chord, notes: [{ step, steps, pitch }], length }. */
