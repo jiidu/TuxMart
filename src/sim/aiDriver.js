@@ -26,7 +26,7 @@ export class AiDriver {
 
   think(dt) {
     const { match, racer } = this;
-    if (match.countdown > 0 || racer.finishTime !== null) return NO_INPUT;
+    if (match.countdown > 0 || racer.finishTime !== null || racer.ride) return NO_INPUT;
     const plan = this.choosePlan();
     if (!plan.targets) return NO_INPUT;
     const { targets } = plan;

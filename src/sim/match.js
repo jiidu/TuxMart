@@ -4,6 +4,7 @@ import {
   CART_RADIUS,
   CART_REACH,
   COUNTDOWN_SECONDS,
+  CRASH,
   ESPRESSO,
   FLOOR_ITEM_LIFETIME_SECONDS,
   FLOOR_ITEM_REACH,
@@ -12,6 +13,7 @@ import {
   HORN,
   PICKUP_REACH,
   POWERUP_RESPAWN_SECONDS,
+  RIDES,
   ROBOT,
   SOAP,
   THROW,
@@ -25,7 +27,9 @@ import {
   radiusOf,
   slowDown,
   speedOf,
+  startRide,
   stepRacer,
+  stepRide,
 } from './racer.js';
 import { createRandom, pick } from './random.js';
 import { ListRules, OfferRules } from './rules.js';
@@ -111,7 +115,16 @@ export class Match {
     this.emit(after === 0 ? 'go' : 'countdown', { number: after });
   }
 
+  /** Racers in the air are out of reach of everything on the floor. */
+  racersOnFloor() {
+    return this.racers.filter((racer) => !racer.ride);
+  }
+
   stepRacer(racer, input, dt) {
+    if (racer.ride) {
+      if (stepRide(racer, dt)) this.emit('rideEnd', { racer });
+      return;
+    }
     const isStunned = racer.stunTimer > 0;
     if (input.usePowerup && !isStunned) {
       if (racer.carrying) this.throwCarried(racer);
@@ -120,6 +133,17 @@ export class Match {
     if (input.toggleCart && this.rules.canLeaveCart && !isStunned) this.toggleCart(racer);
     const impact = stepRacer(racer, input, this.floor, dt);
     if (impact > BUMP.soundSpeed) this.emit('wallHit', { racer, impact });
+    if (impact > CRASH.wallSpeed && !racer.parkedCart) this.crash(racer, racer, impact);
+    this.boardRide(racer);
+  }
+
+  boardRide(racer) {
+    const route = this.floor.rides.find(
+      ({ start }) => distanceBetween(racer, start) < RIDES.triggerRadius,
+    );
+    if (!route) return;
+    startRide(racer, route);
+    this.emit('rideStart', { racer, route });
   }
 
   // --- Leaving the cart ---------------------------------------------------------------------
@@ -152,16 +176,18 @@ export class Match {
       if (!cart) continue;
       slowDown(cart, PARKED_CART_FRICTION, dt);
       cart.vz += this.floor.slopeAt(cart.x, cart.z) * SLOPE_ACCELERATION * dt;
-      moveBody(cart, CART_RADIUS, this.floor, dt);
+      const impact = moveBody(cart, CART_RADIUS, this.floor, dt);
+      if (impact > CRASH.wallSpeed) this.crash(owner, cart, impact);
       this.depositCarried(owner);
-      for (const racer of this.racers) {
+      for (const racer of this.racersOnFloor()) {
         if (racer !== owner) this.pushParkedCart(racer, owner);
       }
     }
   }
 
   depositCarried(owner) {
-    if (!owner.carrying || distanceBetween(owner, owner.parkedCart) > CART_REACH) return;
+    if (!owner.carrying || owner.ride || distanceBetween(owner, owner.parkedCart) > CART_REACH)
+      return;
     const productId = owner.carrying;
     owner.carrying = null;
     this.emit('deposit', { racer: owner, productId });
@@ -221,15 +247,18 @@ export class Match {
     if (closingSpeed === null) return;
     const { x, z, vx, vz } = cart;
     Object.assign(owner.parkedCart, { x, z, vx, vz });
-    if (racer.sprinting && closingSpeed > BUMP.spillSpeed) this.spill(owner, owner.parkedCart);
+    if (closingSpeed < BUMP.spillSpeed) return;
+    if (racer.sprinting) this.spill(owner, owner.parkedCart);
+    else this.crash(owner, owner.parkedCart, closingSpeed);
   }
 
   // --- Collisions ---------------------------------------------------------------------------
 
   collideRacers() {
-    for (let first = 0; first < this.racers.length; first += 1) {
-      for (let second = first + 1; second < this.racers.length; second += 1) {
-        this.collidePair(this.racers[first], this.racers[second]);
+    const racers = this.racersOnFloor();
+    for (let first = 0; first < racers.length; first += 1) {
+      for (let second = first + 1; second < racers.length; second += 1) {
+        this.collidePair(racers[first], racers[second]);
       }
     }
   }
@@ -247,7 +276,12 @@ export class Match {
     if (closingSpeed < BUMP.spillSpeed) return;
     const [attacker, victim] = speedA > speedB ? [a, b] : [b, a];
     const isCharging = attacker.sprinting || attacker.espressoTimer > 0;
-    if (!isCharging || victim.immuneTimer > 0) return;
+    if (!isCharging) {
+      // The slower one was run into, so it is their cart that tips.
+      if (!victim.parkedCart) this.crash(victim, victim, closingSpeed);
+      return;
+    }
+    if (victim.immuneTimer > 0) return;
     this.stun(victim, BUMP.stunSeconds);
     if (!victim.parkedCart) this.spill(victim, victim);
     else if (victim.carrying) this.throwCarried(victim);
@@ -258,7 +292,20 @@ export class Match {
     racer.immuneTimer = seconds + BUMP.immuneSeconds;
   }
 
-  spill(racer, from) {
+  /** A crash without a deliberate shove: products may fall out, but it takes some bad luck. */
+  crash(racer, from, impact) {
+    if (racer.spillTimer > 0 || this.random() > CRASH.spillChance) return;
+    this.spill(racer, from, impact > CRASH.hardSpeed ? CRASH.hardSpillCount : 1);
+  }
+
+  /** Drops up to `count` products on the floor around the cart at `from`. */
+  spill(racer, from, count = 1) {
+    if (racer.spillTimer > 0) return;
+    racer.spillTimer = CRASH.pauseSeconds;
+    for (let dropped = 0; dropped < count; dropped += 1) this.dropProduct(racer, from);
+  }
+
+  dropProduct(racer, from) {
     const productId = this.rules.spill(racer);
     if (!productId) return;
     const angle = this.random() * Math.PI * 2;
@@ -289,7 +336,7 @@ export class Match {
       robot.x += directionX * stride;
       robot.z += directionZ * stride;
       robot.heading = Math.atan2(-directionX, -directionZ);
-      this.racers.forEach((racer) => this.hitByRobot(racer, robot));
+      this.racersOnFloor().forEach((racer) => this.hitByRobot(racer, robot));
     }
   }
 
@@ -314,7 +361,7 @@ export class Match {
   stepPuddles(dt) {
     this.puddles = this.puddles.filter((puddle) => {
       puddle.age += dt;
-      const victim = this.racers.find(
+      const victim = this.racersOnFloor().find(
         (racer) =>
           racer.finishTime === null &&
           racer.immuneTimer === 0 &&
@@ -342,7 +389,7 @@ export class Match {
       slowDown(item, itemFriction, dt);
       const finder =
         item.age > catchableAfter &&
-        this.racers.find(
+        this.racersOnFloor().find(
           (racer) =>
             distanceBetween(racer, item) < FLOOR_ITEM_REACH &&
             this.rules.wants(racer, item.productId),
@@ -353,7 +400,7 @@ export class Match {
   }
 
   collectProducts(racer) {
-    if (racer.stunTimer > 0) return;
+    if (racer.stunTimer > 0 || racer.ride) return;
     const reach = racer.grabberTimer > 0 ? GRABBER_REACH : PICKUP_REACH;
     for (const display of this.floor.displays) {
       if (!this.rules.wants(racer, display.productId)) continue;
@@ -373,7 +420,7 @@ export class Match {
     for (const powerup of this.powerups) {
       powerup.respawn = Math.max(0, powerup.respawn - dt);
       if (powerup.respawn > 0) continue;
-      const taker = this.racers.find(
+      const taker = this.racersOnFloor().find(
         (racer) => !racer.powerup && distanceBetween(racer, powerup) < FLOOR_ITEM_REACH,
       );
       if (!taker) continue;
@@ -415,7 +462,7 @@ export class Match {
   }
 
   blowHorn(racer) {
-    for (const other of this.racers) {
+    for (const other of this.racersOnFloor()) {
       const distance = distanceBetween(racer, other);
       if (other === racer || distance > HORN.radius || other.immuneTimer > 0) continue;
       const share = HORN.push / Math.max(distance, 1);

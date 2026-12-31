@@ -5,13 +5,15 @@ shopping cart racing party game for one or two players, played in the browser.
 
 ![Pushing a cart down an empty aisle towards the checkout](docs/screenshot.webp)
 
-- Five stores, from a small corner shop to a three-storey mall with escalators and a slide
+- Six stores, from a small corner shop to a four-storey mall with escalators and fountains
+- Shortcuts through the air: central vacuum tubes and catapults
 - Four game modes, including a cup that runs through every store
-- Six characters, and computer drivers to fill the empty places
+- Seven characters, led by Tux the penguin, and computer drivers to fill the empty places
 - Split screen for two players, with keyboard or gamepads
 - A chunky 1999 look by default, with a detailed and a light alternative
 
-The game itself is in Finnish.
+The game is in English and Finnish. It follows the language of the browser, and the menu has a
+switch.
 
 ## A tribute
 
@@ -35,12 +37,12 @@ npm run preview  # serves the production build
 
 ## Game modes
 
-| Mode           | Goal                                                                        |
-| -------------- | --------------------------------------------------------------------------- |
-| Ostoskisa      | Fetch the listed products on foot, throw them in your cart, check out first |
-| Tarjousryntäys | One offer at a time; the faster you grab it, the more points it is worth    |
-| Aikakoe        | A solo time trial with a fixed list, medals and a saved record              |
-| Kärrycup       | A list race in every store, with points added up                            |
+| Mode          | Goal                                                                        |
+| ------------- | --------------------------------------------------------------------------- |
+| Shopping Race | Fetch the listed products on foot, throw them in your cart, check out first |
+| Bargain Rush  | One offer at a time; the faster you grab it, the more points it is worth    |
+| Time Trial    | A solo time trial with a fixed list, medals and a saved record              |
+| Cart Cup      | A list race in every store, with points added up                            |
 
 ## Controls
 
@@ -51,27 +53,35 @@ npm run preview  # serves the production build
 | Throw / power-up   | Q        | `.`                 | X              |
 | Leave or take cart | E        | `,`                 | B              |
 
+A hard crash can spill products out of your cart, and so can a rival who runs into it, even while it
+is parked. Fetch them on foot and throw them back in, before somebody else takes them.
+
 Esc pauses and M mutes. A lone player can use either set of keys.
 
 ## Graphics settings
 
-- **Vuosi 1999** (default) – few pixels, flat polygons and dithered 16-bit colour
-- **Hieno** – full resolution with shadows
-- **Kevyt** – for computers without a proper graphics card
+- **Year 1999** (default) – few pixels, flat polygons and dithered 16-bit colour
+- **Fancy** – full resolution with shadows
+- **Light** – for computers without a proper graphics card
 
-Loudspeaker announcements are read aloud when the system has a Finnish voice; the text is always
-shown.
+Loudspeaker announcements are read aloud when the system has a voice for the chosen language; the
+text is always shown.
 
 ## Structure
 
 - `src/data` – stores (as text floor plans), characters, products, power-ups and modes
+- `src/i18n` – all texts, one file per language
 - `src/sim` – rules, physics, navigation and computer drivers; no rendering or browser APIs
 - `src/view` – Three.js models, effects and cameras; reads the simulation state
 - `src/ui` – menu, match overlay, minimap and dialogs
 - `src/audio`, `src/input` – synthesised sound, keyboard and gamepads
 
-To add a store, add an entry to `src/data/stores.js`. The unit tests check that every product and
-checkout can be reached and that computer drivers can finish the race.
+To add a store, add an entry to `src/data/stores.js` and its name to every language file. The unit
+tests check that every product and checkout can be reached and that computer drivers can finish the
+race.
+
+To add a language, translate a copy of `src/i18n/en.js` and list it in `src/i18n/index.js`. The unit
+tests check that no text is missing.
 
 ## Testing
 
@@ -81,6 +91,11 @@ npm run test:e2e  # browser tests, needs `npx playwright install chromium` once
 ```
 
 `?demo` in the address lets the computer play for you, and `?demo&speed=8` does it faster.
+
+## Credits
+
+Tux, the Linux penguin, was created by Larry Ewing with The GIMP. The 3D model in this game was made
+for TuxMart.
 
 ## License
 

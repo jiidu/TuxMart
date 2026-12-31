@@ -1,4 +1,4 @@
-import { ANNOUNCEMENTS } from '../data/announcements.js';
+import { texts } from '../i18n/index.js';
 import { shuffled } from '../sim/random.js';
 
 const FIRST_DELAY_SECONDS = 9;
@@ -17,7 +17,7 @@ export class Announcer {
     this.delay -= dt;
     if (this.delay > 0) return null;
     this.delay = INTERVAL_SECONDS;
-    if (this.queue.length === 0) this.queue = shuffled(this.random, ANNOUNCEMENTS);
+    if (this.queue.length === 0) this.queue = shuffled(this.random, texts().announcements);
     return this.queue.pop();
   }
 }
