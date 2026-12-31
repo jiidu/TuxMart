@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-const STORES = ['Kulmakauppa', 'Pakkastukku', 'Yövarasto', 'Tivolitavaratalo', 'Juhannusostari'];
+const STORES = [
+  'Kulmakauppa',
+  'Pakkastukku',
+  'Yövarasto',
+  'Tivolitavaratalo',
+  'Juhannusostari',
+  'Keskuskeskus',
+];
 const GRAPHICS = { Kulmakauppa: 'Hieno', Juhannusostari: 'Vuosi 1999' };
 
 let problems;
@@ -49,9 +56,9 @@ test('the cup adds up points and continues to the next store', async ({ page }) 
   await page.goto('/?demo&speed=12');
   await choose(page, 'Kärrycup', 'Kevyt');
   await start(page);
-  await expect(page.getByText('osakilpailu 1/5')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('osakilpailu 1/6')).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: 'Seuraava kauppa' }).click();
-  await expect(page.getByText('osakilpailu 2/5')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('osakilpailu 2/6')).toBeVisible({ timeout: 90_000 });
 });
 
 test('offers for two players use a split screen', async ({ page }) => {
@@ -84,4 +91,22 @@ test('keys drive the cart, and Escape pauses and resumes', async ({ page }) => {
   await expect(page.locator('.clock')).toHaveText(pausedAt);
   await page.keyboard.press('Escape');
   await expect(page.locator('.clock')).not.toHaveText(pausedAt);
+});
+
+test.describe('in an English browser', () => {
+  test.use({ locale: 'en-GB' });
+
+  test('the game is in English, and a change of language is remembered', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('button', { name: 'Go shopping!' })).toBeVisible();
+    await choose(page, 'Time Trial', 'Suomi');
+    await expect(page.getByRole('button', { name: 'Kauppaan!' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Aikakoe' })).toBeChecked();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fi');
+    await choose(page, 'English', 'Corner Shop', 'Light');
+    await page.getByRole('button', { name: 'Go shopping!' }).click();
+    await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
+  });
 });

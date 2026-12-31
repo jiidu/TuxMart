@@ -107,6 +107,11 @@ export class MatchView {
       slip: () => burst({ x: event.x, z: event.z, colors: [0x9be7f5, 0xffffff], count: 24 }),
       robotHit: () => burst({ ...at, colors: [0xf28c28, 0x5de8ff], count: 20 }),
       usePowerup: () => burst({ ...at, colors: [RACER_COLORS[racer.id]], count: 18, speed: 5 }),
+      rideStart: () => {
+        this.storeModel.rideModels[event.route.index].launch();
+        burst({ ...at, colors: [0xffffff, 0x8fdcff], count: 26, speed: 5 });
+      },
+      rideEnd: () => burst({ ...at, y: 0.2, colors: [0xffffff], count: 18, speed: 3 }),
       finish: () => burst({ ...at, y: 2, colors: CONFETTI, count: 90, speed: 7, life: 1.8 }),
     };
     reactions[event.type]?.();
@@ -219,7 +224,7 @@ export class MatchView {
     const margin = TILE_SIZE + 0.4;
     player.shake = Math.max(0, player.shake - dt);
     const jolt = () => (Math.random() - 0.5) * player.shake;
-    const base = this.match.floor.heightAt(racer.x, racer.z);
+    const base = this.match.floor.elevationOf(racer);
     // Smoothing hides the small steps between ramp tiles and storeys.
     player.base += (base - player.base) * (1 - Math.exp(-CAMERA_FOLLOW_RATE * dt));
     const wanted = this.freeDistance(racer, backX, backZ, view.distance);
@@ -245,7 +250,7 @@ export class MatchView {
   /** How far back the camera fits before an upper storey would hide the racer. */
   freeDistance(racer, backX, backZ, longest) {
     const { floor } = this.match;
-    const base = floor.heightAt(racer.x, racer.z);
+    const base = floor.elevationOf(racer);
     const nearest = 1.6;
     const step = 0.4;
     // Ramps rise behind the racer too, but gently enough to see over.

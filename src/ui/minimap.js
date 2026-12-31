@@ -10,9 +10,11 @@ const TILE_COLORS = {
   '~': '#a9ecff',
   R: '#79b356',
   s: '#ffc22e',
+  F: '#4fb8e0',
 };
 const FLOOR_COLOR = '#f7f0dc';
 const BELT_COLOR = '#c9c2b0';
+const RIDE_COLORS = { vacuum: '#e0453a', catapult: '#9a5bd6' };
 
 /** A small map that shows the store, the racers and the products one player still needs. */
 export class Minimap {
@@ -35,6 +37,26 @@ export class Minimap {
       pen.fillStyle = TILE_COLORS[tile] ?? (isBelt ? BELT_COLOR : FLOOR_COLOR);
       pen.fillRect(column * TILE_PIXELS, row * TILE_PIXELS, TILE_PIXELS, TILE_PIXELS);
     });
+    this.match.floor.rides.forEach((ride) => this.drawRide(pen, ride));
+  }
+
+  /** A dashed line from a square, where the ride starts, to a ring, where it ends. */
+  drawRide(pen, { kind, start, end }) {
+    const scale = this.pixelsPerMetre;
+    const [startX, startY, endX, endY] = [start.x, start.z, end.x, end.z].map((v) => v * scale);
+    pen.strokeStyle = RIDE_COLORS[kind];
+    pen.fillStyle = RIDE_COLORS[kind];
+    pen.lineWidth = 3;
+    pen.setLineDash([7, 5]);
+    pen.beginPath();
+    pen.moveTo(startX, startY);
+    pen.lineTo(endX, endY);
+    pen.stroke();
+    pen.setLineDash([]);
+    pen.fillRect(startX - 7, startY - 7, 14, 14);
+    pen.beginPath();
+    pen.arc(endX, endY, 6, 0, Math.PI * 2);
+    pen.stroke();
   }
 
   draw() {
@@ -42,6 +64,9 @@ export class Minimap {
     pen.drawImage(this.background, 0, 0);
     for (const display of match.floor.displays) {
       if (match.rules.needs(racer, display.productId)) this.dot(display, 7, '#ff9d00');
+    }
+    for (const item of match.floorItems) {
+      if (match.rules.needs(racer, item.productId)) this.dot(item, 5, '#ff5a3c');
     }
     match.robots.forEach((robot) => this.dot(robot, 5, '#6b7280'));
     for (const other of match.racers) {

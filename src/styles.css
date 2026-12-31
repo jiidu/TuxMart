@@ -116,6 +116,19 @@ button:focus-visible {
   font-size: 1.15rem;
 }
 
+.masthead .choices-language {
+  margin-left: auto;
+}
+
+/* The language names explain themselves, so the title is only for screen readers. */
+.choices-language legend {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
 .menu-columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
@@ -152,13 +165,15 @@ button:focus-visible {
 
 .choices-players,
 .choices-difficulty,
-.choices-graphics {
+.choices-graphics,
+.choices-language {
   display: flex;
   flex-wrap: wrap;
 }
 
 .choices-character {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.4rem;
 }
 
 .choice {

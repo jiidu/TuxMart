@@ -1,6 +1,7 @@
 import { CHARACTER_BY_ID } from '../data/characters.js';
-import { CART_RADIUS, ESPRESSO, SPRINT, WALKER_RADIUS } from './constants.js';
+import { CART_RADIUS, ESPRESSO, RIDES, SPRINT, WALKER_RADIUS } from './constants.js';
 import { clamp } from './floor.js';
+import { turnBetween } from './navigation.js';
 
 export const NO_INPUT = Object.freeze({
   throttle: 0,
@@ -10,6 +11,7 @@ export const NO_INPUT = Object.freeze({
   toggleCart: false,
 });
 
+const TIMERS = ['espressoTimer', 'grabberTimer', 'stunTimer', 'immuneTimer', 'spillTimer'];
 const COAST_DECELERATION = 6;
 const OVERSPEED_DECELERATION = 14;
 const REVERSE_SPEED_SHARE = 0.4;
@@ -26,7 +28,6 @@ export function createRacer({ id, characterId, isHuman, pace = 1, start }) {
     id,
     characterId,
     isHuman,
-    name: CHARACTER_BY_ID[characterId].name,
     topSpeed: (5.9 + 0.3 * speed) * pace,
     acceleration: 10 + 1.8 * acceleration,
     turnRate: 2.4 + 0.16 * handling,
@@ -43,8 +44,12 @@ export function createRacer({ id, characterId, isHuman, pace = 1, start }) {
     grabberTimer: 0,
     stunTimer: 0,
     immuneTimer: 0,
+    // Keeps one long crash from emptying the whole cart.
+    spillTimer: 0,
     powerup: null,
     parkedCart: null,
+    // While on a ride: { route, time, height }.
+    ride: null,
     carrying: null,
     list: [],
     score: 0,
@@ -76,6 +81,30 @@ export function stepRacer(racer, input, floor, dt) {
   return moveBody(racer, radiusOf(racer), floor, dt);
 }
 
+export function startRide(racer, route) {
+  racer.ride = { route, time: 0, height: route.start.height };
+  racer.sprinting = false;
+  // Turning the short way round keeps the camera from spinning.
+  racer.heading += turnBetween(racer.heading, route.heading);
+}
+
+/** Carries a racer through the air. Returns whether they have just landed. */
+export function stepRide(racer, dt) {
+  tickTimers(racer, dt);
+  const { ride } = racer;
+  ride.time += dt;
+  const share = Math.min(1, ride.time / ride.route.seconds);
+  const { x, z, height } = ride.route.positionAt(share);
+  Object.assign(racer, { x, z });
+  ride.height = height;
+  if (share < 1) return false;
+  const forward = forwardOf(racer.heading);
+  racer.vx = forward.x * RIDES.landingSpeed;
+  racer.vz = forward.z * RIDES.landingSpeed;
+  racer.ride = null;
+  return true;
+}
+
 export function moveBody(body, radius, floor, dt) {
   const belt = floor.beltVelocityAt(body.x, body.z);
   body.x += (body.vx + belt.x) * dt;
@@ -90,7 +119,7 @@ export function slowDown(body, friction, dt) {
 }
 
 function tickTimers(racer, dt) {
-  for (const timer of ['espressoTimer', 'grabberTimer', 'stunTimer', 'immuneTimer']) {
+  for (const timer of TIMERS) {
     racer[timer] = Math.max(0, racer[timer] - dt);
   }
 }

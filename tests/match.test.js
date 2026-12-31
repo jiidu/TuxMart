@@ -126,6 +126,57 @@ test('a sprinting hit makes the victim drop a product', () => {
   assert.ok(victim.immuneTimer > 0);
 });
 
+/** Drives a full cart into the left wall of the corner shop, with a fixed amount of luck. */
+function crashIntoWall({ luck, vx }) {
+  const match = startedMatch({ racers: 1 });
+  const [racer] = match.racers;
+  racer.list.forEach((entry) => (entry.collected = true));
+  match.random = () => luck;
+  Object.assign(racer, { x: 4, z: 26, vx, vz: 0, heading: Math.PI / 2 });
+  advance(match, 20, [{ throttle: 1 }]);
+  return { match, racer };
+}
+
+test('a hard crash into a wall can spill products, a gentle one never does', () => {
+  const lost = (options) => LIST_LENGTH - collectedCount(crashIntoWall(options).racer);
+  assert.equal(lost({ luck: 0.1, vx: -9 }), 1);
+  assert.equal(lost({ luck: 0.1, vx: -14 }), 2);
+  assert.equal(lost({ luck: 0.9, vx: -14 }), 0);
+  assert.equal(lost({ luck: 0.1, vx: -5 }), 0);
+});
+
+test('a spilled product is fetched on foot and put back in the cart', () => {
+  const { match, racer } = crashIntoWall({ luck: 0.1, vx: -9 });
+  const [item] = match.floorItems;
+  advance(match, 60);
+  Object.assign(racer, { x: item.x, z: item.z, vx: 0, vz: 0 });
+  advance(match, 1);
+  assert.equal(match.floorItems.length, 1, 'not while pushing the cart');
+  advance(match, 1, [{ toggleCart: true }]);
+  const cart = racer.parkedCart;
+  Object.assign(cart, { x: 20, z: 26, vx: 0, vz: 0 });
+  Object.assign(racer, { x: item.x, z: item.z });
+  advance(match, 1);
+  assert.equal(racer.carrying, item.productId);
+  Object.assign(racer, { x: cart.x, z: cart.z + 1 });
+  advance(match, 1);
+  assert.equal(collectedCount(racer), LIST_LENGTH);
+});
+
+test('a rival who runs into a parked cart can spill it', () => {
+  const match = startedMatch({ racers: 2 });
+  const [owner, rival] = match.racers;
+  owner.list.forEach((entry) => (entry.collected = true));
+  advance(match, 1, [{ toggleCart: true }]);
+  Object.assign(owner.parkedCart, { x: 20, z: 26, vx: 0, vz: 0 });
+  Object.assign(owner, { x: 30, z: 26 });
+  Object.assign(rival, { x: 18.4, z: 26, heading: -Math.PI / 2, vx: 7, vz: 0 });
+  match.random = () => 0.1;
+  advance(match, 5, [{}, { throttle: 1 }]);
+  assert.equal(collectedCount(owner), LIST_LENGTH - 1);
+  assert.equal(match.floorItems.length, 1);
+});
+
 test('soap stuns others but not the one who just dropped it', () => {
   const match = startedMatch({ racers: 2 });
   const [owner, victim] = match.racers;

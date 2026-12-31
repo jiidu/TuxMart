@@ -36,9 +36,27 @@ export const HORN = { radius: 7, stunSeconds: 0.8, push: 7 };
 export const SOAP = { radius: 1.1, stunSeconds: 1, lifetimeSeconds: 25, ownerSafeSeconds: 1.2 };
 
 export const POWERUP_RESPAWN_SECONDS = 9;
-export const FLOOR_ITEM_LIFETIME_SECONDS = 14;
+// Long enough to park the cart and walk back for whatever fell out of it.
+export const FLOOR_ITEM_LIFETIME_SECONDS = 25;
 
 export const BUMP = { spillSpeed: 5.5, soundSpeed: 2.5, stunSeconds: 0.6, immuneSeconds: 3 };
+// Products can fall out of a cart in a crash. Only a sprint is fast enough to do that against a
+// wall, and the hardest crashes lose more than one product.
+export const CRASH = {
+  wallSpeed: 7.5,
+  spillChance: 0.6,
+  hardSpeed: 10,
+  hardSpillCount: 2,
+  pauseSeconds: 2.5,
+};
 export const ROBOT = { radius: 0.95, speed: 3.4, pushSpeed: 9 };
 export const CONVEYOR_SPEED = 3.2;
 export const SLIDE_SPEED = 8;
+// Speeds are in metres per second. `apex` is how high a catapult throws above the straight line.
+export const RIDES = {
+  vacuum: { speed: 22 },
+  catapult: { speed: 21, apex: 8 },
+  triggerRadius: 0.95,
+  landingSpeed: 4,
+  walkingSpeed: 6.8,
+};

@@ -54,7 +54,7 @@ export class Guide {
   updateArrow(isListDone, time) {
     const { racer, match } = this;
     Object.values(this.arrows).forEach((arrow) => (arrow.visible = false));
-    if (racer.finishTime !== null) return;
+    if (racer.finishTime !== null || racer.ride) return;
     let kind = isListDone ? 'checkout' : 'needed';
     let groups = match.rules.goalTiles(racer);
     if (racer.parkedCart && (racer.carrying || isListDone)) {

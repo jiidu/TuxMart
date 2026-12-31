@@ -40,6 +40,20 @@ for (const store of STORES) {
     }
   });
 
+  test(`${store.id}: storeys only meet at ramps`, () => {
+    const floor = new Floor(store);
+    const largestStep = 0.8;
+    floor.forEachTile((_, column, row) => {
+      if (floor.isSolid(column, row)) return;
+      const { x, z } = floor.centre(column, row);
+      for (const [dx, dz] of floor.openSides(column, row)) {
+        const next = floor.centre(column + dx, row + dz);
+        const step = Math.abs(floor.heightAt(x, z) - floor.heightAt(next.x, next.z));
+        assert.ok(step <= largestStep, `step of ${step} at ${column},${row}`);
+      }
+    });
+  });
+
   test(`${store.id}: robots only drive on open floor`, () => {
     const floor = new Floor(store);
     for (const route of store.robots) {
@@ -65,19 +79,9 @@ for (const store of STORES) {
   });
 }
 
-test('midsummer: storeys only meet at ramps, and the slide is one way', () => {
+test('midsummer: the slide is one way', () => {
   const store = STORES.find(({ id }) => id === 'midsummer');
   const floor = new Floor(store);
-  const largestStep = 0.8;
-  floor.forEachTile((_, column, row) => {
-    if (floor.isSolid(column, row)) return;
-    const { x, z } = floor.centre(column, row);
-    for (const [dx, dz] of floor.openSides(column, row)) {
-      const next = floor.centre(column + dx, row + dz);
-      const step = Math.abs(floor.heightAt(x, z) - floor.heightAt(next.x, next.z));
-      assert.ok(step <= largestStep, `step of ${step} at ${column},${row}`);
-    }
-  });
   const top = floor.centre(27, 5);
   const bottom = floor.centre(27, 20);
   const down = floor.walkingDistance(top.x, top.z, [{ column: 27, row: 20 }]);

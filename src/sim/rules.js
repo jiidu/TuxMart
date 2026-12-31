@@ -52,7 +52,8 @@ export class ListRules {
   step() {
     const { floor, racers, time } = this.match;
     for (const racer of racers) {
-      if (racer.finishTime !== null || racer.parkedCart || !this.isListDone(racer)) continue;
+      if (racer.finishTime !== null || racer.parkedCart || racer.ride) continue;
+      if (!this.isListDone(racer)) continue;
       if (floor.symbolAt(racer.x, racer.z) !== 'X') continue;
       racer.finishTime = time;
       const place = racers.filter((other) => other.finishTime !== null).length;
@@ -86,7 +87,18 @@ export class ListRules {
     if (this.isListDone(racer)) return [this.match.floor.finishTiles];
     return racer.list
       .filter((entry) => !entry.collected && entry.productId !== racer.carrying)
-      .map((entry) => [this.match.floor.displayOf(entry.productId).front]);
+      .map(({ productId }) => [
+        this.match.floor.displayOf(productId).front,
+        ...this.looseTiles(productId),
+      ]);
+  }
+
+  /** Where a product lies on the floor, for example after falling out of a cart. */
+  looseTiles(productId) {
+    const { floor, floorItems } = this.match;
+    return floorItems
+      .filter((item) => item.productId === productId && !(item.height > 0))
+      .map(({ x, z }) => ({ ...floor.toTile(x, z), x, z }));
   }
 }
 

@@ -6,13 +6,14 @@ import { CHARACTERS } from './data/characters.js';
 import { GRAPHICS } from './data/graphics.js';
 import { DIFFICULTIES } from './data/modes.js';
 import { STORE_BY_ID } from './data/stores.js';
+import { currentLanguage, preferredLanguage, setLanguage, texts } from './i18n/index.js';
 import { InputReader } from './input/input.js';
 import { MatchSession } from './matchSession.js';
 import { Match } from './sim/match.js';
 import { shuffled } from './sim/random.js';
 import { createPauseDialog, createResultsDialog } from './ui/dialogs.js';
 import { element } from './ui/dom.js';
-import { createMenu } from './ui/menu.js';
+import { createMenu, savedLanguage } from './ui/menu.js';
 import { saveBestTime } from './ui/storage.js';
 import { renderThumbnails } from './view/thumbnails.js';
 
@@ -50,8 +51,18 @@ class Game {
   showMenu() {
     this.closeSession();
     this.sound.stopMusic();
-    this.menu = createMenu(this.images, (config) => this.startGame(config));
+    this.menu = createMenu(this.images, {
+      onStart: (config) => this.startGame(config),
+      onLanguage: (language) => this.changeLanguage(language),
+    });
     this.ui.replaceChildren(this.menu);
+  }
+
+  changeLanguage(language) {
+    useLanguage(language);
+    this.showMenu();
+    // The menu was rebuilt, so keyboard users would otherwise lose their place.
+    this.menu.querySelector('[name=language]:checked').focus();
   }
 
   startGame(config) {
@@ -110,10 +121,11 @@ class Game {
       saveBestTime(match.floor.store.id, match.racers[0].finishTime);
     const cup = this.cup?.record(match);
     const isCupRunning = cup && !cup.isLast;
+    const { dialogs } = texts();
     const replay = () => (this.cup ? this.startGame(this.config) : this.startMatch());
     const actions = [
-      isCupRunning ? ['Seuraava kauppa', () => this.startMatch()] : ['Uudestaan', replay],
-      ['Valikkoon', () => this.showMenu()],
+      isCupRunning ? [dialogs.nextStore, () => this.startMatch()] : [dialogs.again, replay],
+      [dialogs.toMenu, () => this.showMenu()],
     ];
     const { session } = this;
     setTimeout(() => {
@@ -166,6 +178,12 @@ class Game {
   }
 }
 
+function useLanguage(language) {
+  setLanguage(language);
+  document.documentElement.lang = currentLanguage();
+  document.querySelector('meta[name=description]').content = texts().description;
+}
+
 function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
@@ -175,15 +193,10 @@ function createRenderer(canvas) {
 }
 
 const ui = document.getElementById('ui');
+useLanguage(savedLanguage() ?? preferredLanguage(navigator.languages));
 try {
   new Game(document.getElementById('stage'), ui);
 } catch (error) {
   console.error(error);
-  ui.replaceChildren(
-    element(
-      'p',
-      { className: 'fatal' },
-      'Peli ei käynnistynyt. Se tarvitsee selaimen, jossa WebGL 2 on käytössä.',
-    ),
-  );
+  ui.replaceChildren(element('p', { className: 'fatal' }, texts().startFailed));
 }

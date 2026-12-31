@@ -8,12 +8,6 @@ export function element(tag, properties = {}, ...children) {
   return result;
 }
 
-export function formatTime(seconds) {
-  const minutes = Math.floor(seconds / 60);
-  const rest = (seconds - minutes * 60).toFixed(1).padStart(4, '0');
-  return `${minutes}.${rest.replace('.', ',')}`;
-}
-
 export function cssColor(color) {
   return `#${color.toString(16).padStart(6, '0')}`;
 }

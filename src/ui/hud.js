@@ -1,8 +1,8 @@
-import { POWERUPS } from '../data/powerups.js';
-import { PRODUCT_BY_ID } from '../data/products.js';
+import { formatTime } from '../i18n/format.js';
+import { texts } from '../i18n/index.js';
 import { collectedCount } from '../sim/rules.js';
 import { RACER_COLORS } from '../view/racerModel.js';
-import { cssColor, element, formatTime } from './dom.js';
+import { cssColor, element } from './dom.js';
 import { Minimap } from './minimap.js';
 
 const MESSAGE_MILLISECONDS = 1900;
@@ -28,13 +28,13 @@ export class Hud {
 
   handleEvent(event) {
     if (event.type === 'countdown') this.showCountdown(event.number);
-    if (event.type === 'go') this.showCountdown('Kauppaan!');
+    if (event.type === 'go') this.showCountdown(texts().hud.go);
     this.panels.forEach((panel) => panel.handleEvent(event));
   }
 
   announce(text) {
     // A fresh element restarts the CSS animation, which also hides the line again.
-    this.loudspeaker.replaceChildren(element('span', {}, `Kuulutus: ${text}`));
+    this.loudspeaker.replaceChildren(element('span', {}, texts().hud.announcement(text)));
   }
 
   showCountdown(text) {
@@ -71,7 +71,7 @@ class PlayerPanel {
         'div',
         { className: 'panel-bottom' },
         this.powerup,
-        element('div', { className: 'stamina', title: 'Spurtti' }, this.stamina),
+        element('div', { className: 'stamina', title: texts().hud.sprint }, this.stamina),
       ),
       this.message,
     );
@@ -87,15 +87,15 @@ class PlayerPanel {
         element(
           'span',
           {},
-          PRODUCT_BY_ID[productId].name,
-          element('small', {}, PRODUCT_BY_ID[productId].brand),
+          texts().products[productId].name,
+          element('small', {}, texts().products[productId].brand),
         ),
       ),
     );
     return element(
       'div',
       { className: 'receipt list' },
-      element('h2', {}, 'Ostoslista'),
+      element('h2', {}, texts().hud.list),
       element('ul', {}, ...this.listItems),
     );
   }
@@ -107,7 +107,7 @@ class PlayerPanel {
     return element(
       'div',
       { className: 'receipt offer' },
-      element('h2', {}, 'Tarjous nyt'),
+      element('h2', {}, texts().hud.offer),
       this.offerImage,
       this.offerName,
       this.offerValue,
@@ -115,34 +115,34 @@ class PlayerPanel {
   }
 
   handleEvent(event) {
-    if (event.type === 'offer') {
-      this.show(`Tarjouksessa ${PRODUCT_BY_ID[event.productId].name.toLowerCase()}!`);
-    }
+    const { hud, products, characters, powerups } = texts();
+    const product = products[event.productId];
+    if (event.type === 'offer') this.show(hud.offerStarted(product.name));
     if (event.type === 'offerTaken' && event.racer !== this.racer) {
-      this.show(`${event.racer.name} ehti ensin`);
+      this.show(hud.offerLost(characters[event.racer.characterId].name));
     }
     if (event.racer !== this.racer) return;
     const messages = {
-      pickup: () => this.pickupMessage(event.productId),
-      listDone: () => 'Lista valmis! Kassalle!',
-      finish: () => `Kassalla sijalla ${event.place}!`,
-      deposit: () => `${PRODUCT_BY_ID[event.productId].name} kärryssä!`,
-      miss: () => 'Ohi meni! Poimi lattialta.',
-      spill: () => `${PRODUCT_BY_ID[event.productId].name} putosi kärrystä!`,
-      powerup: () => `${POWERUPS[event.powerupId].name}: ${POWERUPS[event.powerupId].hint}`,
-      slip: () => 'Saippuaa!',
-      robotHit: () => 'Varo robotteja!',
-      cartLeft: () => 'Kärry jäi tähän. Muista minne!',
-      offerTaken: () => `Säästit ${event.value} pistettä!`,
+      pickup: () => this.pickupMessage(product),
+      listDone: () => hud.listDone,
+      finish: () => hud.finished(event.place),
+      deposit: () => hud.inCart(product.name),
+      miss: () => hud.missed,
+      spill: () => hud.spilled(product.name),
+      powerup: () => `${powerups[event.powerupId].name}: ${powerups[event.powerupId].hint}`,
+      slip: () => hud.slipped,
+      robotHit: () => hud.robotHit,
+      cartLeft: () => hud.cartLeft,
+      rideStart: () => hud.rides[event.route.kind],
+      offerTaken: () => hud.offerTaken(event.value),
     };
     const text = messages[event.type]?.();
     if (text) this.show(text);
   }
 
-  pickupMessage(productId) {
+  pickupMessage({ name, brand }) {
     if (this.match.mode === 'offers') return null;
-    const { name, brand } = PRODUCT_BY_ID[productId];
-    return `${name} ”${brand}” mukana. Heitä kärryyn!`;
+    return texts().hud.pickedUp(name, brand);
   }
 
   show(text) {
@@ -175,7 +175,7 @@ class PlayerPanel {
     if (!offer || offer.productId === this.shownOffer) return;
     this.shownOffer = offer.productId;
     this.offerImage.src = this.images.products[offer.productId];
-    this.offerName.textContent = PRODUCT_BY_ID[offer.productId].name;
+    this.offerName.textContent = texts().products[offer.productId].name;
   }
 
   updatePowerup() {
@@ -184,7 +184,7 @@ class PlayerPanel {
     this.shownPowerup = powerup;
     const image = powerup ? [element('img', { src: this.images.powerups[powerup], alt: '' })] : [];
     this.powerup.replaceChildren(...image);
-    this.powerup.title = powerup ? POWERUPS[powerup].name : 'Ei esinettä';
+    this.powerup.title = powerup ? texts().powerups[powerup].name : texts().hud.noPowerup;
   }
 
   updateStandings() {
@@ -194,7 +194,7 @@ class PlayerPanel {
       if (match.mode === 'offers') return other.score;
       return other.finishTime === null
         ? `${collectedCount(other)}/${other.list.length}`
-        : 'Kassalla';
+        : texts().hud.atCheckout;
     };
     const signature = match.standings().map((other) => `${other.id}:${score(other)}`);
     if (signature.join() === this.shownStandings) return;
@@ -207,7 +207,7 @@ class PlayerPanel {
             className: other === racer ? 'own' : '',
             style: { '--racer': cssColor(RACER_COLORS[other.id]) },
           },
-          element('span', {}, other.name),
+          element('span', {}, texts().characters[other.characterId].name),
           element('b', {}, String(score(other))),
         ),
       ),

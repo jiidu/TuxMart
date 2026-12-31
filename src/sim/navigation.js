@@ -21,6 +21,8 @@ export function nextWaypoint(floor, position, targets) {
   let { column, row } = floor.toTile(position.x, position.z);
   let waypoint = floor.centre(column, row);
   for (let step = 0; step < LOOK_AHEAD_TILES; step += 1) {
+    // The route continues in the air from here.
+    if (step > 0 && floor.rideFrom(column, row)) break;
     const next = downhillNeighbour(floor, distances, column, row);
     if (!next) break;
     const point = floor.centre(next.column, next.row);
@@ -29,7 +31,9 @@ export function nextWaypoint(floor, position, targets) {
     ({ column, row } = next);
     waypoint = point;
   }
-  return waypoint;
+  // Loose products can lie anywhere on their tile, out of reach from its centre.
+  const goal = targets.find((target) => target.column === column && target.row === row);
+  return goal?.x === undefined ? waypoint : { x: goal.x, z: goal.z };
 }
 
 function downhillNeighbour(floor, distances, column, row) {

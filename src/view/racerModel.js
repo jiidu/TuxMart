@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CHARACTER_BY_ID } from '../data/characters.js';
 import { ball, box, cylinder, glow, group, merged, paint, ring, turned } from './primitives.js';
+import { createPenguin } from './penguinModel.js';
 import { createProduct } from './productModels.js';
 
 export const RACER_COLORS = [0xff5a3c, 0x19b5a5, 0xffc22e, 0x9a6bff];
@@ -131,6 +132,7 @@ function createLimb(length, radius, material, endMaterial, position, endScale) {
 /** A character whose limbs can be animated. Looks towards negative z. */
 export function createPerson(characterId) {
   const { look, stats } = CHARACTER_BY_ID[characterId];
+  if (look.body === 'penguin') return createPenguin();
   const isRobot = look.accessory === 'robot';
   // Heavier characters are also visibly wider.
   const girth = 0.88 + stats.weight * 0.07;
@@ -181,6 +183,7 @@ export class RacerModel {
     this.carried = new THREE.Group();
     this.carried.position.set(0, 1.25, -0.5);
     this.person.object.add(this.carried);
+    this.hasBlobShadows = false;
     this.stars = group(
       ...[0, 1, 2].map((index) => {
         const angle = (index / 3) * Math.PI * 2;
@@ -193,7 +196,7 @@ export class RacerModel {
   }
 
   useBlobShadows(isUsed) {
-    this.shadows.forEach((shadow) => (shadow.visible = isUsed));
+    this.hasBlobShadows = isUsed;
   }
 
   update(dt, time) {
@@ -213,12 +216,25 @@ export class RacerModel {
     person.arms[1].rotation.x = isPushing ? 1.25 : swing;
     person.object.position.y += Math.abs(Math.sin(this.stride)) * Math.min(speed / 60, 0.08);
     if (racer.sprinting) person.object.rotation.x -= 0.16;
+    this.shadows.forEach((shadow) => (shadow.visible = this.hasBlobShadows && !racer.ride));
+    if (racer.ride) this.poseInAir(time);
 
     const isStunned = racer.stunTimer > 0;
     this.stars.visible = isStunned;
     this.stars.rotation.y = time * 6;
     person.object.rotation.z = isStunned ? Math.sin(time * 18) * 0.14 : 0;
     this.updateProducts();
+  }
+
+  /** Lifts the racer to the height of the ride, with flailing arms and a wobbling cart. */
+  poseInAir(time) {
+    const { racer, person, cart } = this;
+    const flying = racer.parkedCart ? [person.object] : [person.object, cart];
+    flying.forEach((object, index) => {
+      object.position.y = racer.ride.height;
+      object.rotation.x = Math.sin(time * 7 + index) * 0.22;
+    });
+    person.arms.forEach((arm, index) => (arm.rotation.x = 2.6 + Math.sin(time * 16 + index) * 0.4));
   }
 
   updateProducts() {
