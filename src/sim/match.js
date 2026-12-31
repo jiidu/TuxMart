@@ -1,4 +1,5 @@
 import { POWERUP_IDS } from '../data/powerups.js';
+import { BargainRules } from './bargainRules.js';
 import {
   BUMP,
   CART_RADIUS,
@@ -32,7 +33,6 @@ import {
   stepRide,
 } from './racer.js';
 import { createRandom, pick } from './random.js';
-import { ListRules, OfferRules } from './rules.js';
 
 // Low enough that a cart left at full speed keeps rolling for a while.
 const PARKED_CART_FRICTION = 0.7;
@@ -44,10 +44,9 @@ const CART_OFFSET = 1.2;
 /** One complete match. Knows nothing about rendering: the view reads state and events. */
 export class Match {
   /** @param entrants list of { characterId, isHuman, pace } in starting order */
-  constructor({ store, mode, entrants, seed }) {
+  constructor({ store, entrants, seed }) {
     this.floor = new Floor(store);
     this.random = createRandom(seed);
-    this.mode = mode;
     this.countdown = COUNTDOWN_SECONDS;
     this.time = 0;
     this.isOver = false;
@@ -59,7 +58,7 @@ export class Match {
     );
     this.powerups = this.floor.powerupTiles.map(({ x, z }) => ({ x, z, respawn: 0 }));
     this.robots = store.robots.map((route) => this.createRobot(route));
-    this.rules = mode === 'offers' ? new OfferRules(this) : new ListRules(this, mode === 'trial');
+    this.rules = new BargainRules(this);
   }
 
   createRobot(route) {
@@ -130,7 +129,7 @@ export class Match {
       if (racer.carrying) this.throwCarried(racer);
       else if (racer.powerup) this.usePowerup(racer);
     }
-    if (input.toggleCart && this.rules.canLeaveCart && !isStunned) this.toggleCart(racer);
+    if (input.toggleCart && !isStunned) this.toggleCart(racer);
     const impact = stepRacer(racer, input, this.floor, dt);
     if (impact > BUMP.soundSpeed) this.emit('wallHit', { racer, impact });
     if (impact > CRASH.wallSpeed && !racer.parkedCart) this.crash(racer, racer, impact);
@@ -391,8 +390,7 @@ export class Match {
         item.age > catchableAfter &&
         this.racersOnFloor().find(
           (racer) =>
-            distanceBetween(racer, item) < FLOOR_ITEM_REACH &&
-            this.rules.wants(racer, item.productId),
+            distanceBetween(racer, item) < FLOOR_ITEM_REACH && this.rules.wantsLoose(racer),
         );
       if (finder) this.giveProduct(finder, item.productId);
       return !finder && item.age < FLOOR_ITEM_LIFETIME_SECONDS;
@@ -409,6 +407,7 @@ export class Match {
   }
 
   giveProduct(racer, productId) {
+    this.rules.take(racer, productId);
     this.emit('pickup', { racer, productId });
     if (racer.parkedCart) racer.carrying = productId;
     else this.rules.collect(racer, productId);

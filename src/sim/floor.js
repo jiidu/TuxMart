@@ -1,11 +1,10 @@
 import { PRODUCTS } from '../data/products.js';
-import { CONVEYOR_SPEED, SLIDE_SPEED, TILE_SIZE } from './constants.js';
+import { ESCALATOR_SPEED, TILE_SIZE } from './constants.js';
 import { createRandom, shuffled } from './random.js';
 import { createRide } from './rides.js';
 
 const SOLID_TILES = new Set(['#', 'S', 'C', 'R', 'F']);
-const SLIDE = 's';
-const CONVEYORS = { '<': [-1, 0], '>': [1, 0], '^': [0, -1], v: [0, 1] };
+const ESCALATORS = { '^': -1, v: 1 };
 export const NEIGHBOURS = [
   [0, 1],
   [1, 0],
@@ -79,12 +78,9 @@ export class Floor {
     return this.tileAt(column, row);
   }
 
-  /** How fast the floor itself moves things: conveyors, escalators and slides. */
-  beltVelocityAt(x, z) {
-    const symbol = this.symbolAt(x, z);
-    if (symbol === SLIDE) return { x: 0, z: SLIDE_SPEED };
-    const [dx, dz] = CONVEYORS[symbol] ?? [0, 0];
-    return { x: dx * CONVEYOR_SPEED, z: dz * CONVEYOR_SPEED };
+  /** How fast an escalator moves things along the z axis; zero elsewhere. */
+  escalatorSpeedAt(x, z) {
+    return (ESCALATORS[this.symbolAt(x, z)] ?? 0) * ESCALATOR_SPEED;
   }
 
   /** The floor's height in metres. Storeys lie side by side, so there is only one per point. */
@@ -117,12 +113,6 @@ export class Floor {
     const ramp = this.store.ramps?.find((area) => contains(area, column, row));
     if (!ramp) return 0;
     return (this.heightAt(x, z - probe) - this.heightAt(x, z + probe)) / (2 * probe);
-  }
-
-  /** Slides are too steep and slippery to climb. */
-  isClimbingSlide(column, row, rowStep) {
-    const isOnSlide = [row, row + rowStep].some((r) => this.tileAt(column, r) === SLIDE);
-    return isOnSlide && rowStep < 0;
   }
 
   openSides(column, row) {
@@ -179,8 +169,6 @@ export class Floor {
       const { column, row } = queue[next];
       const distance = distances[row * this.columns + column];
       for (const [dx, dz] of this.openSides(column, row)) {
-        // The search runs backwards from the target, so the racer would move the other way.
-        if (this.isClimbingSlide(column + dx, row + dz, -dz)) continue;
         // Whoever steps on the start of a ride is carried off, so nobody can walk across it.
         if (this.rideFrom(column + dx, row + dz)) continue;
         reach(column + dx, row + dz, distance + 1);

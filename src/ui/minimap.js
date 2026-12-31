@@ -7,9 +7,7 @@ const TILE_COLORS = {
   S: '#7b88a3',
   C: '#1f8f55',
   X: '#3ecf7a',
-  '~': '#a9ecff',
   R: '#79b356',
-  s: '#ffc22e',
   F: '#4fb8e0',
 };
 const FLOOR_COLOR = '#f7f0dc';
@@ -33,7 +31,7 @@ export class Minimap {
   drawBackground() {
     const pen = this.background.getContext('2d');
     this.match.floor.forEachTile((tile, column, row) => {
-      const isBelt = '<>^v'.includes(tile);
+      const isBelt = '^v'.includes(tile);
       pen.fillStyle = TILE_COLORS[tile] ?? (isBelt ? BELT_COLOR : FLOOR_COLOR);
       pen.fillRect(column * TILE_PIXELS, row * TILE_PIXELS, TILE_PIXELS, TILE_PIXELS);
     });
@@ -63,11 +61,9 @@ export class Minimap {
     const { match, racer, pen } = this;
     pen.drawImage(this.background, 0, 0);
     for (const display of match.floor.displays) {
-      if (match.rules.needs(racer, display.productId)) this.dot(display, 7, '#ff9d00');
+      if (match.rules.isOnOffer(display.productId)) this.dot(display, 7, '#ff9d00');
     }
-    for (const item of match.floorItems) {
-      if (match.rules.needs(racer, item.productId)) this.dot(item, 5, '#ff5a3c');
-    }
+    match.floorItems.forEach((item) => this.dot(item, 5, '#ff5a3c'));
     match.robots.forEach((robot) => this.dot(robot, 5, '#6b7280'));
     for (const other of match.racers) {
       this.dot(other, other === racer ? 9 : 6, cssColor(RACER_COLORS[other.id]));

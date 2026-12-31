@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { STORE_BY_ID, STORES } from '../src/data/stores.js';
+import { MALL } from '../src/data/mall.js';
 import { STEP_SECONDS } from '../src/sim/constants.js';
 import { Floor } from '../src/sim/floor.js';
-import { advance, createMatch, skipCountdown } from './helpers.js';
-
-const store = STORE_BY_ID.mall;
+import { advance, startedMatch } from './helpers.js';
 
 function boardedMatch(rideIndex, racers = 1) {
-  const match = createMatch({ store, racers });
-  skipCountdown(match);
+  const match = startedMatch({ store: MALL, racers });
   const [racer] = match.racers;
   const route = match.floor.rides[rideIndex];
   Object.assign(racer, { x: route.start.x, z: route.start.z });
@@ -17,24 +14,22 @@ function boardedMatch(rideIndex, racers = 1) {
   return { match, racer, route };
 }
 
-for (const { id } of STORES.filter(({ rides }) => rides)) {
-  test(`${id}: rides start and end on open, level floor`, () => {
-    const floor = new Floor(STORE_BY_ID[id]);
-    for (const { start, end } of floor.rides) {
-      for (const { column, row } of [start, end]) {
-        assert.equal(floor.tileAt(column, row), '.', `${column},${row}`);
-        assert.ok(!floor.store.robots.flat().some(([c, r]) => c === column && r === row));
-      }
-      assert.equal(floor.rideFrom(end.column, end.row), undefined);
+test('rides start and end on open, level floor', () => {
+  const floor = new Floor(MALL);
+  for (const { start, end } of floor.rides) {
+    for (const { column, row } of [start, end]) {
+      assert.equal(floor.tileAt(column, row), '.', `${column},${row}`);
+      assert.ok(!MALL.robots.flat().some(([c, r]) => c === column && r === row));
     }
-    const starts = floor.rides.map(({ start }) => `${start.column},${start.row}`);
-    const fronts = floor.displays.map(({ front }) => `${front.column},${front.row}`);
-    assert.ok(!fronts.some((front) => starts.includes(front)));
-  });
-}
+    assert.equal(floor.rideFrom(end.column, end.row), undefined);
+  }
+  const starts = floor.rides.map(({ start }) => `${start.column},${start.row}`);
+  const fronts = floor.displays.map(({ front }) => `${front.column},${front.row}`);
+  assert.ok(!fronts.some((front) => starts.includes(front)));
+});
 
-store.rides.forEach(({ kind }, index) => {
-  test(`mall ride ${index}: the ${kind} carries a racer and their cart to the other end`, () => {
+MALL.rides.forEach(({ kind }, index) => {
+  test(`ride ${index}: the ${kind} carries a racer and their cart to the other end`, () => {
     const { match, racer, route } = boardedMatch(index);
     assert.equal(racer.ride.route, route);
     advance(match, Math.floor(route.seconds / STEP_SECONDS / 2), [{ throttle: 1, steer: 1 }]);
@@ -62,7 +57,7 @@ test('racers in the air pass over everything on the floor', () => {
 });
 
 test('routes use a ride when it is quicker, but never walk across its start', () => {
-  const floor = new Floor(store);
+  const floor = new Floor(MALL);
   const { start, end, costInTiles } = floor.rides[0];
   const besideStart = floor.centre(start.column, start.row + 1);
   const distance = floor.walkingDistance(besideStart.x, besideStart.z, [end]);
@@ -73,6 +68,6 @@ test('routes use a ride when it is quicker, but never walk across its start', ()
 });
 
 test('a fountain is found as one square', () => {
-  const sizes = new Floor(store).findFountains().map(({ tiles }) => tiles);
+  const sizes = new Floor(MALL).findFountains().map(({ tiles }) => tiles);
   assert.deepEqual(sizes, [2, 4]);
 });

@@ -5,7 +5,7 @@ import { PRODUCTS } from '../data/products.js';
 import { createProduct } from './productModels.js';
 import { createPowerupIcon } from './propModels.js';
 import { turned } from './primitives.js';
-import { createPerson } from './racerModel.js';
+import { createCharacter } from './characters/index.js';
 
 // Leaning towards the camera shows the tops of flat products such as eggs and cheese.
 const PRODUCT_TILT = [0.35, 0.35, 0];
@@ -33,7 +33,7 @@ export function renderThumbnails() {
     images.products[id] = photograph(turned(createProduct(id), PRODUCT_TILT), 0, 2.5);
   for (const id of POWERUP_IDS) images.powerups[id] = photograph(createPowerupIcon(id), 0, 2.5);
   for (const { id } of CHARACTERS) {
-    const { object, arms } = createPerson(id);
+    const { object, arms } = createCharacter(id);
     object.rotation.y = Math.PI;
     arms.forEach((arm, index) => (arm.rotation.z = index === 0 ? -0.35 : 0.35));
     images.characters[id] = photograph(object, 1.5, 3);

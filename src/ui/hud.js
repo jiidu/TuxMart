@@ -1,9 +1,9 @@
-import { formatTime } from '../i18n/format.js';
-import { texts } from '../i18n/index.js';
-import { collectedCount } from '../sim/rules.js';
+import { formatTime } from './format.js';
+import { TEXTS } from '../data/texts.js';
 import { RACER_COLORS } from '../view/racerModel.js';
 import { cssColor, element } from './dom.js';
 import { Minimap } from './minimap.js';
+import { TIP_ACTIONS, TipPicker } from './tips.js';
 
 const MESSAGE_MILLISECONDS = 1900;
 
@@ -11,30 +11,56 @@ const MESSAGE_MILLISECONDS = 1900;
 export class Hud {
   constructor(match, images) {
     this.match = match;
+    this.images = images;
+    this.banner = element('div', { className: 'banner', role: 'status' });
     this.clock = element('div', { className: 'clock' });
     this.countdown = element('div', { className: 'countdown' });
-    this.loudspeaker = element('div', { className: 'loudspeaker' });
     const humans = match.racers.filter((racer) => racer.isHuman);
-    this.panels = humans.map((racer) => new PlayerPanel(match, racer, images));
+    this.panels = humans.map((racer, player) => new PlayerPanel(match, racer, images, player));
     this.element = element(
       'div',
       { className: 'hud' },
       ...this.panels.map((panel) => panel.element),
       this.clock,
-      this.loudspeaker,
+      this.banner,
       this.countdown,
     );
   }
 
   handleEvent(event) {
     if (event.type === 'countdown') this.showCountdown(event.number);
-    if (event.type === 'go') this.showCountdown(texts().hud.go);
+    if (event.type === 'go') this.showCountdown(TEXTS.hud.go);
+    this.showBannerFor(event);
     this.panels.forEach((panel) => panel.handleEvent(event));
   }
 
-  announce(text) {
-    // A fresh element restarts the CSS animation, which also hides the line again.
-    this.loudspeaker.replaceChildren(element('span', {}, texts().hud.announcement(text)));
+  /** The big news that concern everybody: what is on offer and who got it. */
+  showBannerFor({ type, productId, racer, value, seconds }) {
+    const { hud, products, characters } = TEXTS;
+    const product = products[productId]?.name;
+    const banners = {
+      offer: () => ({ text: hud.offerStarted(product, value) }),
+      offerTaken: () => ({
+        text: hud.offerTaken(characters[racer.characterId].name, product, value),
+        color: cssColor(RACER_COLORS[racer.id]),
+      }),
+      offerExpired: () => ({ text: hud.offerExpired }),
+      checkoutOpen: () => ({ text: hud.checkoutOpen(seconds) }),
+    };
+    const banner = banners[type]?.();
+    if (!banner) return;
+    const picture = productId
+      ? [element('img', { src: this.images.products[productId], alt: '' })]
+      : [];
+    // A fresh element restarts the CSS animation, which also hides the banner again.
+    this.banner.replaceChildren(
+      element(
+        'div',
+        { className: 'banner-card', style: { '--accent': banner.color ?? 'var(--mustard)' } },
+        ...picture,
+        element('strong', {}, banner.text),
+      ),
+    );
   }
 
   showCountdown(text) {
@@ -42,22 +68,25 @@ export class Hud {
     this.countdown.replaceChildren(element('span', {}, String(text)));
   }
 
-  update() {
+  update(dt) {
     const { match } = this;
     const secondsLeft = match.rules.secondsLeft();
     this.clock.textContent = formatTime(secondsLeft ?? match.time);
     this.clock.classList.toggle('urgent', secondsLeft !== null && secondsLeft < 10);
-    this.panels.forEach((panel) => panel.update());
+    this.panels.forEach((panel) => panel.update(dt));
   }
 }
 
 class PlayerPanel {
-  constructor(match, racer, images) {
+  constructor(match, racer, images, player) {
     this.match = match;
     this.racer = racer;
+    this.player = player;
+    this.tips = new TipPicker(match, racer);
+    this.tip = element('div', { className: 'tip' });
     this.images = images;
     this.minimap = new Minimap(match, racer);
-    this.goal = match.mode === 'offers' ? this.createOffer() : this.createList();
+    this.goal = this.createOffer();
     this.standings = element('ol', { className: 'standings' });
     this.stamina = element('div', { className: 'stamina-fill' });
     this.powerup = element('div', { className: 'powerup' });
@@ -71,43 +100,23 @@ class PlayerPanel {
         'div',
         { className: 'panel-bottom' },
         this.powerup,
-        element('div', { className: 'stamina', title: texts().hud.sprint }, this.stamina),
+        element('div', { className: 'stamina', title: TEXTS.hud.sprint }, this.stamina),
       ),
       this.message,
+      this.tip,
     );
     this.shownPowerup = undefined;
   }
 
-  createList() {
-    this.listItems = this.racer.list.map(({ productId }) =>
-      element(
-        'li',
-        { dataset: { product: productId } },
-        element('img', { src: this.images.products[productId], alt: '' }),
-        element(
-          'span',
-          {},
-          texts().products[productId].name,
-          element('small', {}, texts().products[productId].brand),
-        ),
-      ),
-    );
-    return element(
-      'div',
-      { className: 'receipt list' },
-      element('h2', {}, texts().hud.list),
-      element('ul', {}, ...this.listItems),
-    );
-  }
-
   createOffer() {
     this.offerImage = element('img', { alt: '' });
+    this.offerTitle = element('h2');
     this.offerName = element('strong');
     this.offerValue = element('span', { className: 'price' });
     return element(
       'div',
       { className: 'receipt offer' },
-      element('h2', {}, texts().hud.offer),
+      this.offerTitle,
       this.offerImage,
       this.offerName,
       this.offerValue,
@@ -115,17 +124,12 @@ class PlayerPanel {
   }
 
   handleEvent(event) {
-    const { hud, products, characters, powerups } = texts();
+    const { hud, products, powerups } = TEXTS;
     const product = products[event.productId];
-    if (event.type === 'offer') this.show(hud.offerStarted(product.name));
-    if (event.type === 'offerTaken' && event.racer !== this.racer) {
-      this.show(hud.offerLost(characters[event.racer.characterId].name));
-    }
     if (event.racer !== this.racer) return;
     const messages = {
       pickup: () => this.pickupMessage(product),
-      listDone: () => hud.listDone,
-      finish: () => hud.finished(event.place),
+      finish: () => this.finishMessage(event.place),
       deposit: () => hud.inCart(product.name),
       miss: () => hud.missed,
       spill: () => hud.spilled(product.name),
@@ -134,15 +138,22 @@ class PlayerPanel {
       robotHit: () => hud.robotHit,
       cartLeft: () => hud.cartLeft,
       rideStart: () => hud.rides[event.route.kind],
-      offerTaken: () => hud.offerTaken(event.value),
+      queueing: () => hud.queueing,
     };
     const text = messages[event.type]?.();
     if (text) this.show(text);
   }
 
+  finishMessage(place) {
+    const { rules } = this.match;
+    const isEarly = !rules.isCheckoutOpen;
+    return isEarly ? TEXTS.hud.fastForward : TEXTS.hud.finished(place);
+  }
+
   pickupMessage({ name, brand }) {
-    if (this.match.mode === 'offers') return null;
-    return texts().hud.pickedUp(name, brand);
+    // In a cart already, and the banner tells the rest.
+    if (!this.racer.parkedCart) return null;
+    return TEXTS.hud.pickedUp(name, brand);
   }
 
   show(text) {
@@ -151,31 +162,39 @@ class PlayerPanel {
     this.messageTimer = setTimeout(() => this.message.replaceChildren(), MESSAGE_MILLISECONDS);
   }
 
-  update() {
+  update(dt) {
     const { racer } = this;
+    this.updateTip(this.tips.update(dt));
     this.minimap.draw();
     this.stamina.style.transform = `scaleX(${racer.stamina})`;
     this.updatePowerup();
     this.updateStandings();
-    if (this.match.mode === 'offers') this.updateOffer();
-    else this.updateList();
+    this.updateOffer();
   }
 
-  updateList() {
-    this.racer.list.forEach(({ collected, productId }, index) => {
-      this.listItems[index].classList.toggle('collected', collected);
-      this.listItems[index].classList.toggle('carried', this.racer.carrying === productId);
-    });
+  updateTip(tipId) {
+    if (tipId === this.shownTip) return;
+    this.shownTip = tipId;
+    const { tips, keys } = TEXTS;
+    const key = keys[this.player][TIP_ACTIONS[tipId]];
+    this.tip.replaceChildren(
+      ...(key ? [element('kbd', {}, key)] : []),
+      ...(tipId ? [element('span', {}, tips[tipId])] : []),
+    );
   }
 
   updateOffer() {
-    const { offer } = this.match.rules;
+    const { hud, products } = TEXTS;
+    const { offer, round, rounds, isCheckoutOpen } = this.match.rules;
+    const state = isCheckoutOpen ? 'checkout' : (offer?.productId ?? 'waiting');
+    if (state === this.shownOffer) return;
+    this.shownOffer = state;
     this.goal.classList.toggle('waiting', !offer);
-    this.offerValue.textContent = offer ? `−${Math.round(offer.value)}` : '…';
-    if (!offer || offer.productId === this.shownOffer) return;
-    this.shownOffer = offer.productId;
-    this.offerImage.src = this.images.products[offer.productId];
-    this.offerName.textContent = texts().products[offer.productId].name;
+    this.offerTitle.textContent = isCheckoutOpen ? hud.checkout : hud.round(round, rounds);
+    this.offerName.textContent = offer ? products[offer.productId].name : '';
+    this.offerValue.textContent = offer ? hud.points(offer.value) : '';
+    if (offer) this.offerImage.src = this.images.products[offer.productId];
+    else if (!isCheckoutOpen) this.offerName.textContent = hud.nextOffer;
   }
 
   updatePowerup() {
@@ -184,18 +203,14 @@ class PlayerPanel {
     this.shownPowerup = powerup;
     const image = powerup ? [element('img', { src: this.images.powerups[powerup], alt: '' })] : [];
     this.powerup.replaceChildren(...image);
-    this.powerup.title = powerup ? texts().powerups[powerup].name : texts().hud.noPowerup;
+    this.powerup.title = powerup ? TEXTS.powerups[powerup].name : TEXTS.hud.noPowerup;
   }
 
   updateStandings() {
     const { match, racer } = this;
     if (match.racers.length === 1) return;
-    const score = (other) => {
-      if (match.mode === 'offers') return other.score;
-      return other.finishTime === null
-        ? `${collectedCount(other)}/${other.list.length}`
-        : texts().hud.atCheckout;
-    };
+    const score = ({ finishTime, score: points }) =>
+      `${TEXTS.hud.points(points)}${finishTime === null ? '' : ' ✓'}`;
     const signature = match.standings().map((other) => `${other.id}:${score(other)}`);
     if (signature.join() === this.shownStandings) return;
     this.shownStandings = signature.join();
@@ -207,7 +222,7 @@ class PlayerPanel {
             className: other === racer ? 'own' : '',
             style: { '--racer': cssColor(RACER_COLORS[other.id]) },
           },
-          element('span', {}, texts().characters[other.characterId].name),
+          element('span', {}, TEXTS.characters[other.characterId].name),
           element('b', {}, String(score(other))),
         ),
       ),

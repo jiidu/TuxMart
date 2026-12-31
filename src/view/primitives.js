@@ -55,6 +55,12 @@ export function ball(
   return result;
 }
 
+/** A cylinder with round ends, which come on top of `length`. */
+export function capsule(radius, length, material, position = [0, 0, 0]) {
+  const geometry = new THREE.CapsuleGeometry(radius, length, 6, 16);
+  return mesh(geometry, asMaterial(material), position);
+}
+
 export function ring(radius, tube, material, position = [0, 0, 0], arc = Math.PI * 2) {
   const geometry = new THREE.TorusGeometry(radius, tube, 10, 28, arc);
   return mesh(geometry, asMaterial(material), position);
@@ -64,6 +70,15 @@ export function group(...children) {
   const result = new THREE.Group();
   result.add(...children);
   return result;
+}
+
+/** Materials are shared between scenes, so every scene sets the shading it needs. */
+export function setFlatShading(object, flatShading) {
+  object.traverse(({ material }) => {
+    if (!material?.isMeshStandardMaterial || material.flatShading === flatShading) return;
+    material.flatShading = flatShading;
+    material.needsUpdate = true;
+  });
 }
 
 export function turned(object, [x, y, z]) {

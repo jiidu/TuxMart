@@ -1,4 +1,4 @@
-import { Announcer } from './audio/announcer.js';
+import { TEXTS } from './data/texts.js';
 import { AiDriver } from './sim/aiDriver.js';
 import { STEP_SECONDS } from './sim/constants.js';
 import { Hud } from './ui/hud.js';
@@ -6,6 +6,8 @@ import { MatchView } from './view/matchView.js';
 
 // After a long pause (for example a hidden tab) the lost time is dropped instead of replayed.
 const MAX_FRAME_SECONDS = 0.1;
+// Once every human has checked out, the computer drivers finish the match in a hurry.
+const FAST_FORWARD = 8;
 
 /** Connects one running match to its inputs, view, sounds and overlay. */
 export class MatchSession {
@@ -14,7 +16,6 @@ export class MatchSession {
     Object.assign(this, { match, input, sound, isDemo, speed });
     this.view = new MatchView(renderer, match, graphics);
     this.hud = new Hud(match, images);
-    this.announcer = new Announcer();
     this.unusedSeconds = 0;
     this.isPaused = false;
     this.controls = this.createControls();
@@ -36,20 +37,23 @@ export class MatchSession {
   frame(elapsedSeconds) {
     const dt = Math.min(elapsedSeconds, MAX_FRAME_SECONDS);
     if (!this.isPaused) {
-      this.simulate(dt * this.speed);
+      this.simulate(dt * this.speed * (this.isWaitingForRivals() ? FAST_FORWARD : 1));
       this.view.update(dt);
-      this.hud.update();
-      this.announce(dt);
+      this.hud.update(dt);
     }
     this.view.render();
   }
 
-  announce(dt) {
-    if (this.match.isOver) return;
-    const line = this.announcer.update(dt);
-    if (!line) return;
-    this.sound.announce(line);
-    this.hud.announce(line);
+  isWaitingForRivals() {
+    const humans = this.match.racers.filter((racer) => racer.isHuman);
+    return !this.isDemo && humans.every((racer) => racer.finishTime !== null);
+  }
+
+  /** Reads the offers aloud, so that players can keep their eyes on the road. */
+  announceOffer({ type, productId, value, seconds }) {
+    const { hud, products } = TEXTS;
+    if (type === 'offer') this.sound.announce(hud.offerStarted(products[productId].name, value));
+    if (type === 'checkoutOpen') this.sound.announce(hud.checkoutOpen(seconds));
   }
 
   simulate(seconds) {
@@ -65,6 +69,7 @@ export class MatchSession {
       this.view.handleEvent(event);
       this.sound.handleEvent(event);
       this.hud.handleEvent(event);
+      this.announceOffer(event);
     }
   }
 

@@ -1,11 +1,9 @@
-import { PRODUCT_BY_ID } from '../data/products.js';
-import { formatMarkka, formatTime } from '../i18n/format.js';
-import { texts } from '../i18n/index.js';
-import { collectedCount } from '../sim/rules.js';
+import { TEXTS } from '../data/texts.js';
 import { element } from './dom.js';
 
+const { dialogs } = TEXTS;
+
 export function createPauseDialog({ onResume, onQuit }) {
-  const { dialogs } = texts();
   return receiptDialog(
     dialogs.pause,
     [element('p', {}, dialogs.pauseText)],
@@ -17,82 +15,44 @@ export function createPauseDialog({ onResume, onQuit }) {
 }
 
 /** Results are printed as a till receipt. */
-export function createResultsDialog({ match, isRecord, cup, actions }) {
-  const { dialogs, stores } = texts();
+export function createResultsDialog({ match, onReplay, onMenu }) {
   const standings = match.standings();
-  const winner = standings[0];
-  const content = [element('p', { className: 'store-name' }, stores[match.floor.store.id].name)];
-  if (match.mode === 'trial') {
-    content.push(...trialLines(match, isRecord));
-  } else {
-    content.push(
-      resultLines(standings.map((racer) => racerLine(racer, resultOf(match, racer)))),
-      element('p', { className: 'total' }, dialogs.winner(nameOf(winner))),
-    );
-  }
-  if (match.mode !== 'offers') content.push(shoppingTotal(winner));
-  if (cup) {
-    const title = cup.isLast ? dialogs.cupResult : dialogs.cupRound(cup.round, cup.rounds);
-    content.push(
-      element('h3', {}, title),
-      resultLines(
-        cup.standings.map(({ racer, points }) => racerLine(racer, dialogs.points(points))),
+  const [winner] = standings;
+  const verdict = match.rules.isDisqualified(winner)
+    ? dialogs.noWinner
+    : dialogs.winner(nameOf(winner));
+  return receiptDialog(
+    dialogs.receipt,
+    [
+      element(
+        'ol',
+        { className: 'result-lines' },
+        ...standings.map((racer) => resultLine(match, racer)),
       ),
-    );
-  }
-  content.push(element('p', { className: 'thanks' }, dialogs.thanks));
-  return receiptDialog(dialogs.receipt, content, actions);
-}
-
-function shoppingTotal(racer) {
-  const total = racer.list.reduce((sum, { productId }) => sum + PRODUCT_BY_ID[productId].price, 0);
-  return element('p', {}, texts().dialogs.total(formatMarkka(total)));
-}
-
-function trialLines(match, isRecord) {
-  const { dialogs } = texts();
-  const [racer] = match.racers;
-  const medal = match.floor.store.medals.findIndex((limit) => racer.finishTime <= limit);
-  const verdict = medal === -1 ? dialogs.noMedal : `${dialogs.medals[medal]}!`;
-  const limits = match.floor.store.medals.map((limit, index) => ({
-    label: dialogs.medals[index],
-    result: dialogs.medalLimit(formatTime(limit)),
-  }));
-  return [
-    element('p', { className: 'total' }, `${formatTime(racer.finishTime)} · ${verdict}`),
-    ...(isRecord ? [element('p', {}, dialogs.newRecord)] : []),
-    resultLines(limits),
-  ];
-}
-
-function resultOf(match, racer) {
-  const { dialogs } = texts();
-  if (match.mode === 'offers') return dialogs.points(racer.score);
-  if (racer.finishTime !== null) return formatTime(racer.finishTime);
-  return dialogs.products(collectedCount(racer), racer.list.length);
+      element('p', { className: 'total' }, verdict),
+      element('p', { className: 'thanks' }, dialogs.thanks),
+    ],
+    [
+      [dialogs.again, onReplay],
+      [dialogs.toMenu, onMenu],
+    ],
+  );
 }
 
 function nameOf(racer) {
-  return texts().characters[racer.characterId].name;
+  return TEXTS.characters[racer.characterId].name;
 }
 
-function racerLine(racer, result) {
-  return { label: nameOf(racer), result, isOwn: racer.isHuman };
-}
-
-function resultLines(rows) {
+function resultLine(match, racer) {
+  const result = match.rules.isDisqualified(racer)
+    ? dialogs.disqualified
+    : TEXTS.hud.points(racer.score);
   return element(
-    'ol',
-    { className: 'result-lines' },
-    ...rows.map(({ label, result, isOwn }) =>
-      element(
-        'li',
-        { className: isOwn ? 'own' : '' },
-        element('span', {}, label),
-        element('i'),
-        element('b', {}, result),
-      ),
-    ),
+    'li',
+    { className: racer.isHuman ? 'own' : '' },
+    element('span', {}, nameOf(racer)),
+    element('i'),
+    element('b', {}, result),
   );
 }
 
