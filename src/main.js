@@ -16,6 +16,7 @@ import { createPauseDialog, createResultsDialog } from './ui/dialogs.js';
 import { element } from './ui/dom.js';
 import { createMenu } from './ui/menu.js';
 import { CharacterStage } from './view/characterStage.js';
+import { createRenderer } from './view/renderer.js';
 import { StoreModel } from './view/storeModel.js';
 import { Studio } from './view/studio.js';
 
@@ -29,7 +30,7 @@ class Game {
     this.isDemo = parameters.has('demo');
     this.speed = Number(parameters.get('speed')) || 1;
     this.ui = ui;
-    this.renderer = createRenderer(canvas);
+    this.renderer = createScreenRenderer(canvas);
     this.studio = new Studio();
     this.storeModel = new StoreModel(new Floor(MALL), this.studio);
     this.stage = null;
@@ -191,8 +192,8 @@ class Game {
   }
 }
 
-function createRenderer(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+function createScreenRenderer(canvas) {
+  const renderer = createRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;

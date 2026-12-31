@@ -2,13 +2,19 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+const ROUGHNESS = 0.65;
 const materials = new Map();
+// Baked models keep plain colours in their corners, so that one material can draw all of them.
+const bakedPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: ROUGHNESS });
+const plainPaints = new Set([bakedPaint]);
 
 /** Materials are shared by colour, so that thousands of parts stay cheap to draw. */
 export function paint(color, options = {}) {
   const key = `${color}-${JSON.stringify(options)}`;
   if (!materials.has(key)) {
-    materials.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.65, ...options }));
+    const material = new THREE.MeshStandardMaterial({ color, roughness: ROUGHNESS, ...options });
+    materials.set(key, material);
+    if (Object.keys(options).length === 0) plainPaints.add(material);
   }
   return materials.get(key);
 }
@@ -72,12 +78,32 @@ export function group(...children) {
   return result;
 }
 
-/** Materials are shared between scenes, so every scene sets the shading it needs. */
-export function setFlatShading(object, flatShading) {
-  object.traverse(({ material }) => {
-    if (!material?.isMeshStandardMaterial || material.flatShading === flatShading) return;
-    material.flatShading = flatShading;
-    material.needsUpdate = true;
+const simpleMaterials = new WeakMap();
+
+/** The same material with lighting that is much cheaper to work out, but has no highlights. */
+function simplified(material) {
+  if (!simpleMaterials.has(material)) {
+    const { color, map, emissive, emissiveMap, emissiveIntensity, vertexColors } = material;
+    const { transparent, opacity, depthWrite, side } = material;
+    const simple = new THREE.MeshLambertMaterial({
+      ...{ color, map, emissive, emissiveMap, emissiveIntensity, vertexColors },
+      ...{ transparent, opacity, depthWrite, side },
+    });
+    simpleMaterials.set(material, simple);
+  }
+  return simpleMaterials.get(material);
+}
+
+/** Models and materials are shared between scenes, so every scene sets the look it needs. */
+export function applyLook(object, { flatShading, simpleLighting }) {
+  object.traverse((part) => {
+    const detailed = part.userData.detailedMaterial ?? part.material;
+    if (!detailed?.isMeshStandardMaterial) return;
+    part.userData.detailedMaterial = detailed;
+    part.material = simpleLighting ? simplified(detailed) : detailed;
+    if (part.material.flatShading === flatShading) return;
+    part.material.flatShading = flatShading;
+    part.material.needsUpdate = true;
   });
 }
 
@@ -87,7 +113,7 @@ export function turned(object, [x, y, z]) {
 }
 
 /**
- * Bakes a static group into one mesh per material. With `regionOf(position)`, the parts of every
+ * Bakes a static group into one mesh per material, and all plain colours into a single one. With `regionOf(position)`, the parts of every
  * region become meshes of their own, so that the ones out of sight can be skipped.
  */
 export function merged(source, regionOf = () => 0) {
@@ -97,8 +123,11 @@ export function merged(source, regionOf = () => 0) {
     if (!part.isMesh) return;
     const geometry = withIndex(part.geometry.clone()).applyMatrix4(part.matrixWorld);
     const region = regionOf(new THREE.Vector3().setFromMatrixPosition(part.matrixWorld));
-    const key = `${region}|${part.material.uuid}`;
-    if (!batches.has(key)) batches.set(key, { material: part.material, geometries: [] });
+    const isPlain = plainPaints.has(part.material);
+    if (isPlain) addVertexColors(geometry, part.material.color);
+    const material = isPlain ? bakedPaint : part.material;
+    const key = `${region}|${material.uuid}`;
+    if (!batches.has(key)) batches.set(key, { material, geometries: [] });
     batches.get(key).geometries.push(geometry);
   });
   const result = new THREE.Group();
@@ -106,6 +135,15 @@ export function merged(source, regionOf = () => 0) {
     result.add(mesh(mergeGeometries(geometries), material, [0, 0, 0]));
   }
   return result;
+}
+
+/** What was baked before already has its colours. */
+function addVertexColors(geometry, { r, g, b }) {
+  if (geometry.attributes.color) return;
+  const { count } = geometry.attributes.position;
+  const colors = new Float32Array(count * 3);
+  for (let index = 0; index < count; index += 1) colors.set([r, g, b], index * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
 
 /** Geometries can only be merged when all of them have an index. */
