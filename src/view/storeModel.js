@@ -33,7 +33,7 @@ const GOODS_COLORS = [
 // There are hundreds of bushes, so each one is kept simple.
 const BUSH_SEGMENTS = [10, 6];
 // The store is baked in squares of this many tiles, so that those out of sight are not drawn.
-const REGION_TILES = 14;
+const REGION_TILES = 8;
 // Hung high enough for the camera to pass below.
 const FLOATER_HEIGHT = { lowest: 5, spread: 1.6 };
 // Keeps department floors above the ground floor they lie on.
@@ -160,7 +160,7 @@ export class StoreModel {
     }
     const { x, z, width, depth } = measureArea(columns, rows);
     this.object.add(
-      ...this.walls.createStoreySides(storey),
+      bakeWalls(this.walls.createStoreySides(storey)),
       box([width + 0.1, 0.25, depth + 0.1], this.theme.trim, [x, height - 0.15, z], 0),
     );
   }
@@ -229,7 +229,7 @@ export class StoreModel {
     const top = Math.max(...store.platforms.map(({ height }) => height)) + WALL_HEIGHT;
     const room = { width: width - TILE_SIZE * 2, depth: depth - TILE_SIZE * 2 };
     const middle = { x: width / 2, z: depth / 2 };
-    this.object.add(...this.walls.createOuterWalls(top));
+    this.object.add(bakeWalls(this.walls.createOuterWalls(top)));
     const { trim } = this.theme;
     for (const side of [0, 1]) {
       const [x, z] = [(side - 0.5) * room.width, (side - 0.5) * room.depth];
@@ -423,6 +423,13 @@ export class StoreModel {
 function regionOf({ x, z }) {
   const size = REGION_TILES * TILE_SIZE;
   return `${Math.floor(x / size)},${Math.floor(z / size)}`;
+}
+
+/** Walls stand behind everything else, so they catch shadows but do not cast any. */
+function bakeWalls(faces) {
+  const walls = merged(group(...faces), regionOf);
+  walls.children.forEach((wall) => (wall.castShadow = false));
+  return walls;
 }
 
 /** The middle and the size in metres of a rectangle of tiles. */

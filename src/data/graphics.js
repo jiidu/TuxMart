@@ -3,5 +3,5 @@
 export const GRAPHICS = [
   { id: 'retro', shadows: false, retro: true },
   { id: 'high', shadows: true, maxPixelRatio: 2 },
-  { id: 'low', shadows: false, maxPixelRatio: 0.7 },
+  { id: 'low', shadows: false, maxPixelRatio: 0.7, simpleLighting: true },
 ];
