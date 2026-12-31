@@ -1,3 +1,4 @@
+import { PRODUCT_BY_ID } from './data/products.js';
 import { TEXTS } from './data/texts.js';
 import { AiDriver } from './sim/aiDriver.js';
 import { STEP_SECONDS } from './sim/constants.js';
@@ -12,9 +13,20 @@ const FAST_FORWARD = 8;
 /** Connects one running match to its inputs, view, sounds and overlay. */
 export class MatchSession {
   /** @param options.isDemo lets computer drivers play for the humans too */
-  constructor({ match, renderer, studio, input, sound, images, graphics, isDemo, speed }) {
+  constructor({
+    match,
+    renderer,
+    storeModel,
+    studio,
+    input,
+    sound,
+    images,
+    graphics,
+    isDemo,
+    speed,
+  }) {
     Object.assign(this, { match, input, sound, isDemo, speed });
-    this.view = new MatchView(renderer, match, graphics, studio);
+    this.view = new MatchView(renderer, match, graphics, storeModel);
     this.hud = new Hud(match, images, studio);
     this.unusedSeconds = 0;
     this.isPaused = false;
@@ -51,8 +63,11 @@ export class MatchSession {
 
   /** Reads the offers aloud, so that players can keep their eyes on the road. */
   announceOffer({ type, productId, value, seconds }) {
-    const { hud, products } = TEXTS;
-    if (type === 'offer') this.sound.announce(hud.offerStarted(products[productId].name, value));
+    const { hud, products, departments } = TEXTS;
+    if (type === 'offer') {
+      const department = departments[PRODUCT_BY_ID[productId].department];
+      this.sound.announce(hud.offerStarted(products[productId].name, value, department));
+    }
     if (type === 'checkoutOpen') this.sound.announce(hud.checkoutOpen(seconds));
   }
 

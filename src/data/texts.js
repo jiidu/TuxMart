@@ -111,11 +111,22 @@ export const TEXTS = {
     },
   },
 
+  departments: {
+    fruit: 'Fruit & veg',
+    bakery: 'Bakery',
+    electronics: 'Electronics',
+    home: 'Home & garden',
+    bathroom: 'Bathroom',
+    fish: 'Fish & meat',
+    pantry: 'Pantry',
+    dairy: 'Dairy & ices',
+  },
+
   powerups: {
-    espresso: { name: 'Espresso', hint: 'A short burst of wild speed' },
-    soap: { name: 'Soap', hint: 'Drop a slippery puddle behind you' },
-    grabber: { name: 'Grabber', hint: 'Reach the shelves from further away' },
-    horn: { name: 'Foghorn', hint: 'Startle everyone nearby' },
+    espresso: { name: 'Turbo espresso', hint: 'Race at wild speed for a moment' },
+    soap: { name: 'Soap slick', hint: 'Leave a puddle behind you for rivals to slip on' },
+    magnet: { name: 'Mega magnet', hint: 'Pull the offer off its shelf from far away' },
+    horn: { name: 'Foghorn', hint: 'Blast away every rival around you' },
   },
 
   difficulties: { easy: 'Relaxed', normal: 'Brisk', hard: 'Fierce' },
@@ -126,32 +137,7 @@ export const TEXTS = {
     checkout: 'CHECKOUT',
     vacuum: 'CENTRAL VACUUM',
     airship: 'TuxMart',
-    // Above the shelves.
-    departments: [
-      'Snacks',
-      'More snacks',
-      'Things you forgot',
-      'Slightly dented',
-      'Beige foods',
-      'Left socks',
-      'Batteries, dead',
-      'Impulse buys',
-      'Regrets',
-      'Mystery tins',
-      'Loud toys',
-      'Quiet toys',
-    ],
-    // Shop fronts along the walls.
-    shops: [
-      'SOCK EXCHANGE',
-      'THE DAILY GRIND',
-      'LOST & PROFOUND',
-      'BYTE & BITE',
-      'HAIR TODAY',
-      'PANE & SIMPLE',
-      'SHOE BUSINESS',
-      'PLANET OF THE GRAPES',
-    ],
+    staffOnly: 'STAFF ONLY',
   },
   menu: {
     tagline: 'Ten bargains, one mall. Who gets there first?',
@@ -162,6 +148,10 @@ export const TEXTS = {
     player: (number) => `Player ${number}`,
     start: 'Go shopping!',
     controls: 'Controls',
+    settings: 'Settings',
+    music: 'Music',
+    effects: 'Sounds',
+    onOff: { on: 'On', off: 'Off' },
     help:
       'When playing alone, both sets of keys and gamepads work. ' +
       'Esc pauses the game, M mutes the sound.',
@@ -180,13 +170,13 @@ export const TEXTS = {
   tips: {
     drive: 'Push your cart around',
     sprint: 'Hold to sprint',
-    usePowerup: 'Use your power-up',
     throw: 'Throw it in the cart',
     leaveCart: 'Leave your cart to fetch the item on foot',
     takeCart: 'Take your cart back',
     fetch: 'Walk up to the item',
     returnToCart: 'Go back to your cart',
     checkout: 'Hurry to the checkout!',
+    findOffer: 'Follow the signs to the right department',
   },
 
   hud: {
@@ -195,14 +185,14 @@ export const TEXTS = {
     nextOffer: 'Next offer coming up…',
     checkout: 'To the checkout!',
     points: (points) => `${points} pts`,
-    offerStarted: (product, points) => `On offer: ${product.toLowerCase()}, ${points} points!`,
+    offerStarted: (product, points, department) =>
+      `${department}: ${product.toLowerCase()} for ${points} points!`,
     offerTaken: (racer, product, points) => `${racer} got it: ${product}, ${points} pts`,
     offerExpired: 'Nobody made it. The offer is over!',
     checkoutOpen: (seconds) => `No more offers! ${seconds} seconds to reach the checkout.`,
-    queueing: 'Stay here to check out early.',
-    fastForward: 'Your points are safe. Fast-forwarding to the end…',
+    checkoutClosed: 'The checkouts open after the last offer.',
     sprint: 'Sprint',
-    noPowerup: 'No power-up',
+    noPowerup: 'No power-up: drive into a floating one',
     atCheckout: 'Done',
     pickedUp: (product, brand) => `Got it: ${product} “${brand}”. Throw it in the cart!`,
     finished: (place) => `Checked out in place ${place}!`,
@@ -212,7 +202,7 @@ export const TEXTS = {
     slipped: 'Soap!',
     robotHit: 'Watch out for the robots!',
     cartLeft: 'You left your cart here. Remember where!',
-    rides: { vacuum: 'Sucked up by the vacuum!', catapult: 'Lift-off!' },
+    rides: { vacuum: 'Sucked up by the vacuum!', trapdoor: 'A secret trapdoor!' },
   },
 
   dialogs: {

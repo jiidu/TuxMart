@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { POWERUP_IDS } from '../src/data/powerups.js';
 import { MALL } from '../src/data/mall.js';
-import { speedOf } from '../src/sim/racer.js';
+import { speedOf, workingPowerup } from '../src/sim/racer.js';
 import { advance, autoplay, createMatch, startedMatch } from './helpers.js';
 
 const PRODUCTS_IN_CART = ['milk', 'cake', 'pizza'];
@@ -165,4 +166,31 @@ test('nobody ends up inside a shelf during a full race', () => {
   };
   autoplay(match, 120);
   assert.deepEqual(inside, []);
+});
+
+test('everybody can see which power-up lies where, and gets exactly that one', () => {
+  const match = startedMatch({ store: MALL, racers: 1 });
+  const [racer] = match.racers;
+  const offered = new Set(match.powerups.map(({ powerupId }) => powerupId));
+  assert.deepEqual([...offered].sort(), [...POWERUP_IDS].sort());
+  const [powerup] = match.powerups;
+  const { powerupId } = powerup;
+  Object.assign(racer, { x: powerup.x, z: powerup.z });
+  advance(match, 1);
+  assert.equal(racer.powerup, powerupId);
+  assert.ok(powerup.respawn > 0);
+});
+
+test('a working power-up tells how much of its time is left', () => {
+  const match = startedMatch({ racers: 1 });
+  const [racer] = match.racers;
+  assert.equal(workingPowerup(racer), null);
+  racer.powerup = 'magnet';
+  advance(match, 1, [{ usePowerup: true }]);
+  assert.equal(racer.powerup, null);
+  const before = workingPowerup(racer);
+  advance(match, 30);
+  const after = workingPowerup(racer);
+  assert.equal(before.id, 'magnet');
+  assert.ok(after.share < before.share && after.share > 0);
 });

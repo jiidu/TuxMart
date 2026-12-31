@@ -9,8 +9,8 @@ import {
   ESPRESSO,
   FLOOR_ITEM_LIFETIME_SECONDS,
   FLOOR_ITEM_REACH,
-  GRABBER_REACH,
-  GRABBER_SECONDS,
+  MAGNET_REACH,
+  MAGNET_SECONDS,
   HORN,
   PICKUP_REACH,
   POWERUP_RESPAWN_SECONDS,
@@ -56,7 +56,13 @@ export class Match {
     this.racers = entrants.map((entrant, id) =>
       createRacer({ id, ...entrant, start: this.floor.starts[id] }),
     );
-    this.powerups = this.floor.powerupTiles.map(({ x, z }) => ({ x, z, respawn: 0 }));
+    this.powerups = this.floor.powerupTiles.map(({ x, z }, index) => ({
+      x,
+      z,
+      respawn: 0,
+      // Every kind is somewhere at the start.
+      powerupId: POWERUP_IDS[index % POWERUP_IDS.length],
+    }));
     this.robots = store.robots.map((route) => this.createRobot(route));
     this.rules = new BargainRules(this);
   }
@@ -399,7 +405,7 @@ export class Match {
 
   collectProducts(racer) {
     if (racer.stunTimer > 0 || racer.ride) return;
-    const reach = racer.grabberTimer > 0 ? GRABBER_REACH : PICKUP_REACH;
+    const reach = racer.magnetTimer > 0 ? MAGNET_REACH : PICKUP_REACH;
     for (const display of this.floor.displays) {
       if (!this.rules.wants(racer, display.productId)) continue;
       if (distanceBetween(racer, display) < reach) this.giveProduct(racer, display.productId);
@@ -423,7 +429,8 @@ export class Match {
         (racer) => !racer.powerup && distanceBetween(racer, powerup) < FLOOR_ITEM_REACH,
       );
       if (!taker) continue;
-      taker.powerup = pick(this.random, POWERUP_IDS);
+      taker.powerup = powerup.powerupId;
+      powerup.powerupId = pick(this.random, POWERUP_IDS);
       powerup.respawn = POWERUP_RESPAWN_SECONDS;
       this.emit('powerup', { racer: taker, powerupId: taker.powerup });
     }
@@ -438,7 +445,7 @@ export class Match {
         racer.espressoTimer = ESPRESSO.seconds;
         racer.stamina = 1;
       },
-      grabber: () => (racer.grabberTimer = GRABBER_SECONDS),
+      magnet: () => (racer.magnetTimer = MAGNET_SECONDS),
       soap: () => this.dropPuddle(racer),
       horn: () => this.blowHorn(racer),
     };

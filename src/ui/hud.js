@@ -1,5 +1,9 @@
 import { formatTime } from './format.js';
+import { DEPARTMENT_BY_ID } from '../data/departments.js';
+import { POWERUPS } from '../data/powerups.js';
+import { PRODUCT_BY_ID } from '../data/products.js';
 import { TEXTS } from '../data/texts.js';
+import { workingPowerup } from '../sim/racer.js';
 import { RACER_COLORS } from '../view/racerModel.js';
 import { cssColor, element } from './dom.js';
 import { Advert } from './advert.js';
@@ -39,10 +43,14 @@ export class Hud {
 
   /** The big news that concern everybody: what is on offer and who got it. */
   showBannerFor({ type, productId, racer, value, seconds }) {
-    const { hud, products, characters } = TEXTS;
+    const { hud, products, characters, departments } = TEXTS;
+    const departmentId = PRODUCT_BY_ID[productId]?.department;
     const product = products[productId]?.name;
     const banners = {
-      offer: () => ({ text: hud.offerStarted(product, value) }),
+      offer: () => ({
+        text: hud.offerStarted(product, value, departments[departmentId]),
+        color: cssColor(DEPARTMENT_BY_ID[departmentId].color),
+      }),
       offerTaken: () => ({
         text: hud.offerTaken(characters[racer.characterId].name, product, value),
         color: cssColor(RACER_COLORS[racer.id]),
@@ -94,6 +102,7 @@ class PlayerPanel {
     this.standings = element('ol', { className: 'standings' });
     this.stamina = element('div', { className: 'stamina-fill' });
     this.powerup = element('div', { className: 'powerup' });
+    this.powerupTime = element('div', { className: 'powerup-time' });
     this.message = element('div', { className: 'message', role: 'status' });
     this.element = element(
       'section',
@@ -103,9 +112,9 @@ class PlayerPanel {
       element(
         'div',
         { className: 'panel-bottom' },
-        this.powerup,
         element('div', { className: 'stamina', title: TEXTS.hud.sprint }, this.stamina),
       ),
+      this.powerup,
       this.message,
       this.tip,
     );
@@ -117,6 +126,7 @@ class PlayerPanel {
     this.offerTitle = element('h2');
     this.offerName = element('strong');
     this.offerValue = element('span', { className: 'price' });
+    this.offerPlace = element('span', { className: 'department' });
     return element(
       'div',
       { className: 'receipt offer' },
@@ -124,35 +134,29 @@ class PlayerPanel {
       this.offerImage,
       this.offerName,
       this.offerValue,
+      this.offerPlace,
     );
   }
 
   handleEvent(event) {
-    const { hud, products, powerups } = TEXTS;
+    const { hud, products } = TEXTS;
     const product = products[event.productId];
     if (event.racer !== this.racer) return;
     if (event.type === 'offerTaken') this.advert.show(event.productId);
     const messages = {
       pickup: () => this.pickupMessage(product),
-      finish: () => this.finishMessage(event.place),
+      finish: () => hud.finished(event.place),
       deposit: () => hud.inCart(product.name),
       miss: () => hud.missed,
       spill: () => hud.spilled(product.name),
-      powerup: () => `${powerups[event.powerupId].name}: ${powerups[event.powerupId].hint}`,
       slip: () => hud.slipped,
       robotHit: () => hud.robotHit,
       cartLeft: () => hud.cartLeft,
       rideStart: () => hud.rides[event.route.kind],
-      queueing: () => hud.queueing,
+      checkoutClosed: () => hud.checkoutClosed,
     };
     const text = messages[event.type]?.();
     if (text) this.show(text);
-  }
-
-  finishMessage(place) {
-    const { rules } = this.match;
-    const isEarly = !rules.isCheckoutOpen;
-    return isEarly ? TEXTS.hud.fastForward : TEXTS.hud.finished(place);
   }
 
   pickupMessage({ name, brand }) {
@@ -198,17 +202,46 @@ class PlayerPanel {
     this.offerTitle.textContent = isCheckoutOpen ? hud.checkout : hud.round(round, rounds);
     this.offerName.textContent = offer ? products[offer.productId].name : '';
     this.offerValue.textContent = offer ? hud.points(offer.value) : '';
+    const department = offer && PRODUCT_BY_ID[offer.productId].department;
+    this.offerPlace.textContent = department ? TEXTS.departments[department] : '';
+    if (department) {
+      const color = cssColor(DEPARTMENT_BY_ID[department].color);
+      this.offerPlace.style.setProperty('--department', color);
+    }
     if (offer) this.offerImage.src = this.images.products[offer.productId];
     else if (!isCheckoutOpen) this.offerName.textContent = hud.nextOffer;
   }
 
+  /** Shows the power-up in hand, or else the one that is still working and how long it lasts. */
   updatePowerup() {
-    const { powerup } = this.racer;
-    if (powerup === this.shownPowerup) return;
-    this.shownPowerup = powerup;
-    const image = powerup ? [element('img', { src: this.images.powerups[powerup], alt: '' })] : [];
-    this.powerup.replaceChildren(...image);
-    this.powerup.title = powerup ? TEXTS.powerups[powerup].name : TEXTS.hud.noPowerup;
+    const working = workingPowerup(this.racer);
+    const held = this.racer.powerup;
+    const powerupId = held ?? working?.id ?? null;
+    const state = `${powerupId}|${Boolean(held)}`;
+    if (state !== this.shownPowerup) {
+      this.shownPowerup = state;
+      this.showPowerup(powerupId, Boolean(held));
+    }
+    const share = working && working.id === powerupId && !held ? working.share : 0;
+    this.powerupTime.style.transform = `scaleX(${share})`;
+  }
+
+  showPowerup(powerupId, isHeld) {
+    this.powerup.classList.toggle('empty', !powerupId);
+    this.powerup.classList.toggle('fresh', isHeld);
+    if (!powerupId) {
+      this.powerup.replaceChildren(TEXTS.hud.noPowerup);
+      return;
+    }
+    const { name, hint } = TEXTS.powerups[powerupId];
+    const key = element('kbd', {}, TEXTS.keys[this.player].use);
+    this.powerup.style.setProperty('--power', cssColor(POWERUPS[powerupId].color));
+    this.powerup.replaceChildren(
+      element('img', { src: this.images.powerups[powerupId], alt: '' }),
+      element('strong', {}, name, ...(isHeld ? [key] : [])),
+      element('p', {}, hint),
+      this.powerupTime,
+    );
   }
 
   updateStandings() {

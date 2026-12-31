@@ -12,7 +12,6 @@ const SPRINT_STAMINA = 0.6;
 export const TIP_ACTIONS = {
   drive: 'drive',
   sprint: 'sprint',
-  usePowerup: 'use',
   throw: 'use',
   leaveCart: 'cart',
   takeCart: 'cart',
@@ -47,10 +46,11 @@ export class TipPicker {
   tipWithCart() {
     const { racer, match } = this;
     if (this.isSomethingToFetch()) return 'leaveCart';
-    if (racer.powerup) return 'usePowerup';
     if (match.rules.needsCheckout(racer)) return 'checkout';
     const canSprint = racer.stamina > SPRINT_STAMINA;
-    return canSprint && this.practice.sprint < LEARNED_SECONDS.sprint ? 'sprint' : null;
+    if (canSprint && this.practice.sprint < LEARNED_SECONDS.sprint) return 'sprint';
+    // One product is enough to have learned how the signs work.
+    return match.rules.offer && racer.basket.length === 0 ? 'findOffer' : null;
   }
 
   isSomethingToFetch() {
