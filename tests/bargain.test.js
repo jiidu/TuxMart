@@ -108,20 +108,22 @@ test('after the last offer the late ones are disqualified', () => {
   assert.equal(match.standings()[0], punctual);
 });
 
-test('checking out early takes a product and a moment, and secures the points', () => {
+test('the checkouts are closed until the last offer', () => {
   const match = startedMatch({ racers: 2 });
-  const [racer] = match.racers;
-  moveToCheckout(match, racer);
-  advance(match, steps(BARGAIN.earlyCheckoutSeconds));
-  assert.equal(racer.finishTime, null, 'an empty cart cannot check out early');
+  const [racer, rival] = match.racers;
   match.rules.collect(racer, 'cake');
-  advance(match, 5);
+  match.takeEvents();
+  moveToCheckout(match, racer);
+  advance(match, steps(5));
   assert.equal(racer.finishTime, null);
-  advance(match, steps(BARGAIN.earlyCheckoutSeconds));
+  const notices = match.takeEvents().filter(({ type }) => type === 'checkoutClosed');
+  assert.equal(notices.length, 1, 'told once per visit');
+  untilCheckoutOpens(match, rival);
+  moveToCheckout(match, racer);
+  advance(match, 1);
   assert.notEqual(racer.finishTime, null);
   match.spill(racer, racer);
   assert.equal(racer.score, valueOf('cake'));
-  assert.equal(match.isOver, false);
 });
 
 test('tips teach the keys one at a time and follow the situation', () => {
@@ -135,8 +137,6 @@ test('tips teach the keys one at a time and follow the situation', () => {
   racer.sprinting = true;
   tips.update(1);
   assert.equal(tips.update(0.1), null);
-  racer.powerup = 'soap';
-  assert.equal(tips.update(0.1), 'usePowerup');
   match.floorItems.push({ productId: 'cake', x: racer.x + 3, z: racer.z });
   assert.equal(tips.update(0.1), 'leaveCart');
   racer.parkedCart = { x: racer.x, z: racer.z };

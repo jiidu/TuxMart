@@ -14,6 +14,8 @@ const PRODUCT_TILT = [0.35, 0.35, 0];
 const THING_SHOT = { target: 0, distance: 2.5 };
 const PORTRAIT_SHOT = { target: 1.5, distance: 3 };
 const ADVERT_SHOT = { target: 1.36, distance: 3.5 };
+// Power-ups are taller than products.
+const POWERUP_SCALE = 0.8;
 
 /** Photographs the 3D models, so that menus, lists and adverts match what is in the store. */
 export class Studio {
@@ -65,7 +67,9 @@ export class Studio {
         PRODUCTS.map(({ id }) => id),
         (id) => this.photographProduct(id).toDataURL(),
       ),
-      powerups: byId(POWERUP_IDS, (id) => imageOf(createPowerupIcon(id), THING_SHOT)),
+      powerups: byId(POWERUP_IDS, (id) =>
+        imageOf(scaled(createPowerupIcon(id), POWERUP_SCALE), THING_SHOT),
+      ),
       characters: byId(
         CHARACTERS.map(({ id }) => id),
         (id) => imageOf(createPortrait(id), PORTRAIT_SHOT),
@@ -78,5 +82,10 @@ function createPortrait(characterId) {
   const { object, arms } = createCharacter(characterId);
   object.rotation.y = Math.PI;
   arms.forEach((arm, index) => (arm.rotation.z = index === 0 ? -0.35 : 0.35));
+  return object;
+}
+
+function scaled(object, scale) {
+  object.scale.setScalar(scale);
   return object;
 }

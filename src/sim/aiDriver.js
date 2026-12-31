@@ -9,6 +9,9 @@ const PARKING_TILES = 2;
 const WALKING_TILES = 4;
 // Something on the floor this close is worth a stop on the way.
 const DETOUR_TILES = 7;
+// Even the lost ones notice the calls to the checkout, and find it in this share of the time.
+const CHECKOUT_STRAY_SHARE = 0.25;
+const DETOUR_SECONDS = 11;
 const THROWING_DISTANCE = 5;
 const SHARP_TURN = 0.9;
 const STRAIGHT_AHEAD = 0.2;
@@ -26,12 +29,14 @@ export class AiDriver {
     this.backOffTime = 0;
     this.powerupDelay = 1;
     this.lastGoal = null;
-    this.hesitateUntil = 0;
-    this.lostUntil = 0;
+    this.strayUntil = 0;
+    this.detourUntil = 0;
   }
 
   think(dt) {
     const { match, racer } = this;
+    // Wherever a ride ends, it is time for a new idea.
+    if (racer.ride) this.detourUntil = 0;
     if (match.countdown > 0 || racer.finishTime !== null || racer.ride) return NO_INPUT;
     const plan = this.choosePlan();
     if (!plan.targets) return NO_INPUT;
@@ -62,7 +67,7 @@ export class AiDriver {
     if (!racer.parkedCart) {
       if (walk <= DETOUR_TILES) return { targets: walkTo, toggleCart: walk <= PARKING_TILES };
       const targets = nearestTargets(floor, racer, rules.goalTiles(racer));
-      return { targets: this.mistake(targets), toggleCart: false };
+      return { targets: this.strayFrom(targets), toggleCart: false };
     }
     if (walk <= WALKING_TILES) return { targets: walkTo, toggleCart: false };
     const cart = racer.parkedCart;
@@ -70,20 +75,33 @@ export class AiDriver {
     return { targets: [floor.toTile(cart.x, cart.z)], toggleCart: isAtCart && !racer.carrying };
   }
 
-  /** Not everybody knows the store: now and then a new goal sends the driver the wrong way. */
-  mistake(targets) {
+  /** Not everybody knows the store: some look in all the wrong places first. */
+  strayFrom(targets) {
     const { match, racer } = this;
+    const { time, random } = match;
     const goal = targets?.map(({ column, row }) => `${column},${row}`).join();
     if (goal !== this.lastGoal) {
       this.lastGoal = goal;
-      const { hesitation, lostChance, lostSeconds } = racer.wits;
-      this.hesitateUntil = match.time + hesitation * match.random();
-      const isLost = match.random() < lostChance;
-      this.lostUntil = isLost ? this.hesitateUntil + lostSeconds * (0.5 + match.random() / 2) : 0;
-      this.wrongTargets = [pick(match.random, match.floor.displays).front];
+      const [shortest, longest] = racer.wits.strays;
+      const share = match.rules.needsCheckout(racer) ? CHECKOUT_STRAY_SHARE : 1;
+      this.strayUntil = time + (shortest + (longest - shortest) * random()) * share;
+      this.detourUntil = 0;
     }
-    if (match.time < this.hesitateUntil) return null;
-    return match.time < this.lostUntil ? this.wrongTargets : targets;
+    if (time >= this.strayUntil) return targets;
+    if (time >= this.detourUntil) {
+      this.detourUntil = time + DETOUR_SECONDS;
+      this.wrongTargets = [this.pickWrongTarget()];
+    }
+    return this.wrongTargets;
+  }
+
+  /** Another department, or a ride to who knows where. */
+  pickWrongTarget() {
+    const { floor, random, rules } = this.match;
+    const { blunderChance } = this.racer.wits;
+    if (floor.rides.length > 0 && random() < blunderChance) return pick(random, floor.rides).start;
+    const others = floor.displays.filter(({ productId }) => !rules.isOnOffer(productId));
+    return pick(random, others).front;
   }
 
   wantsThrow(dt) {

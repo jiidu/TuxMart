@@ -7,7 +7,7 @@ export const COUNTDOWN_SECONDS = 3;
 export const CART_RADIUS = 0.75;
 export const WALKER_RADIUS = 0.4;
 export const PICKUP_REACH = 1.7;
-export const GRABBER_REACH = 4.2;
+export const MAGNET_REACH = 6;
 export const CART_REACH = 1.9;
 // A throw is aimed at the cart's distance, but `error` makes the longer ones miss now and then.
 export const THROW = {
@@ -28,15 +28,14 @@ export const BARGAIN = {
   firstPauseSeconds: 1,
   // Time to see who got the product and to catch one's breath.
   pauseSeconds: 4,
-  offerSeconds: 60,
+  offerSeconds: 90,
   // The longest walk in the mall takes about 20 seconds, so this punishes only dawdling.
-  checkoutSeconds: 40,
-  earlyCheckoutSeconds: 1.5,
+  checkoutSeconds: 60,
 };
 
 export const SPRINT = { drainPerSecond: 0.45, refillPerSecond: 0.16, speedFactor: 1.35 };
 export const ESPRESSO = { seconds: 3, speedFactor: 1.5 };
-export const GRABBER_SECONDS = 9;
+export const MAGNET_SECONDS = 9;
 export const HORN = { radius: 7, stunSeconds: 0.8, push: 7 };
 export const SOAP = { radius: 1.1, stunSeconds: 1, lifetimeSeconds: 25, ownerSafeSeconds: 1.2 };
 
@@ -56,10 +55,10 @@ export const CRASH = {
 };
 export const ROBOT = { radius: 0.95, speed: 3.4, pushSpeed: 9 };
 export const ESCALATOR_SPEED = 3.2;
-// Speeds are in metres per second. `apex` is how high a catapult throws above the straight line.
+// Speeds are in metres per second. `apex` is how high a trapdoor throws above the straight line.
 export const RIDES = {
   vacuum: { speed: 22 },
-  catapult: { speed: 21, apex: 8 },
+  trapdoor: { speed: 21, apex: 8 },
   triggerRadius: 0.95,
   landingSpeed: 4,
   walkingSpeed: 6.8,

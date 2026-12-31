@@ -1,9 +1,11 @@
-import { PRODUCTS } from '../data/products.js';
+import { PRODUCT_BY_ID, PRODUCTS } from '../data/products.js';
 import { ESCALATOR_SPEED, TILE_SIZE } from './constants.js';
 import { createRandom, shuffled } from './random.js';
 import { createRide } from './rides.js';
 
-const SOLID_TILES = new Set(['#', 'S', 'C', 'R', 'F']);
+const SOLID_TILES = new Set(['#', 'S', 'C', 'R', 'F', 'I']);
+// Going against an escalator is possible but so slow that even a long detour is better.
+const WRONG_WAY_TILES = 12;
 const ESCALATORS = { '^': -1, v: 1 };
 export const NEIGHBOURS = [
   [0, 1],
@@ -119,7 +121,31 @@ export class Floor {
     return NEIGHBOURS.filter(([dx, dz]) => !this.isSolid(column + dx, row + dz));
   }
 
-  /** Gives each product a fixed shelf, spreading the products as far apart as possible. */
+  departmentAt(column, row) {
+    return this.store.departments?.find((area) => contains(area, column, row));
+  }
+
+  displaysIn(departmentId) {
+    return this.displays.filter(
+      ({ productId }) => PRODUCT_BY_ID[productId].department === departmentId,
+    );
+  }
+
+  /** Rectangles of shelves with their middle, found from their north-western corners. */
+  findShelfBlocks() {
+    const isShelf = (column, row) => this.tileAt(column, row) === 'S';
+    return this.findTiles('S')
+      .filter(({ column, row }) => !isShelf(column - 1, row) && !isShelf(column, row - 1))
+      .map(({ column, row }) => {
+        let [columns, rows] = [1, 1];
+        while (isShelf(column + columns, row)) columns += 1;
+        while (isShelf(column, row + rows)) rows += 1;
+        const middle = this.centre(column + (columns - 1) / 2, row + (rows - 1) / 2);
+        return { column, row, columns, rows, ...middle };
+      });
+  }
+
+  /** Gives each product a shelf in its department, as far from the other products as possible. */
   placeDisplays() {
     const random = createRandom(this.store.seed);
     const candidates = shuffled(random, this.findTiles('S')).filter(
@@ -127,7 +153,11 @@ export class Floor {
     );
     const chosen = [];
     return PRODUCTS.map((product) => {
-      const free = candidates.filter((tile) => !chosen.includes(tile));
+      const free = candidates.filter((tile) => {
+        const department = this.departmentAt(tile.column, tile.row);
+        const isRightPlace = !department || department.id === product.department;
+        return isRightPlace && !chosen.includes(tile);
+      });
       const tile = chosen.length === 0 ? free[0] : farthestFrom(chosen, free);
       chosen.push(tile);
       const [dx, dz] = this.openSides(tile.column, tile.row)[0];
@@ -146,19 +176,24 @@ export class Floor {
     return this.displays.find((display) => display.productId === productId);
   }
 
-  /** Walking distance in tiles from every tile to the nearest target tile. */
-  distancesTo(targets) {
-    const key = targets.map(({ column, row }) => `${column},${row}`).join(';');
+  /**
+   * Walking distance in tiles from every tile to the nearest target tile. Signs leave the secret
+   * rides out of their routes.
+   */
+  distancesTo(targets, { useSecrets = true } = {}) {
+    const places = targets.map(({ column, row }) => `${column},${row}`).join(';');
+    const key = `${places}|${useSecrets}`;
     if (!this.distanceFields.has(key)) {
-      this.distanceFields.set(key, this.floodFill(targets));
+      this.distanceFields.set(key, this.floodFill(targets, useSecrets));
     }
     return this.distanceFields.get(key);
   }
 
-  floodFill(targets) {
+  floodFill(targets, useSecrets) {
     const distances = new Float32Array(this.rows * this.columns).fill(Infinity);
     const queue = targets.map(({ column, row }) => ({ column, row }));
     queue.forEach(({ column, row }) => (distances[row * this.columns + column] = 0));
+    const rides = this.rides.filter(({ isSecret }) => useSecrets || !isSecret);
     const reach = (column, row, distance) => {
       const index = row * this.columns + column;
       if (distances[index] <= distance) return;
@@ -171,14 +206,22 @@ export class Floor {
       for (const [dx, dz] of this.openSides(column, row)) {
         // Whoever steps on the start of a ride is carried off, so nobody can walk across it.
         if (this.rideFrom(column + dx, row + dz)) continue;
-        reach(column + dx, row + dz, distance + 1);
+        reach(column + dx, row + dz, distance + this.stepCost(column + dx, row + dz, -dz));
       }
-      for (const { start, end, costInTiles } of this.rides) {
+      for (const { start, end, costInTiles } of rides) {
         if (end.column !== column || end.row !== row) continue;
         reach(start.column, start.row, distance + costInTiles);
       }
     }
     return distances;
+  }
+
+  /** The cost, in tiles, of leaving a tile with a step of `dz` rows, or of none sideways. */
+  stepCost(column, row, dz) {
+    const direction = ESCALATORS[this.tileAt(column, row)] ?? 0;
+    // Handrails keep everybody on the escalator they are on.
+    if (direction !== 0 && dz === 0) return Infinity;
+    return direction * dz < 0 ? 1 + WRONG_WAY_TILES : 1;
   }
 
   walkingDistance(x, z, targets) {
@@ -214,7 +257,20 @@ export class Floor {
         impact = Math.max(impact, -approach);
       }
     }
+    this.keepBetweenHandrails(body, radius);
     return impact;
+  }
+
+  /** Escalators are one tile wide, and those next to each other are separated by a handrail. */
+  keepBetweenHandrails(body, radius) {
+    const { column, row } = this.toTile(body.x, body.z);
+    if (!(this.tileAt(column, row) in ESCALATORS)) return;
+    const left = column * TILE_SIZE + radius;
+    const right = (column + 1) * TILE_SIZE - radius;
+    const x = clamp(body.x, left, right);
+    if (x === body.x) return;
+    body.x = x;
+    body.vx = 0;
   }
 
   /** Frees a body whose centre was knocked into a solid tile, through the nearest open side. */
@@ -246,7 +302,8 @@ export class Floor {
       );
       const { column, row } = this.toTile(x, z);
       const isGoal = column === goal.column && row === goal.row;
-      if (blocked || (!isGoal && this.rideFrom(column, row))) return false;
+      const isWrongWay = this.escalatorSpeedAt(x, z) * (to.z - from.z) < 0;
+      if (blocked || isWrongWay || (!isGoal && this.rideFrom(column, row))) return false;
     }
     return true;
   }

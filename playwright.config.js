@@ -4,10 +4,12 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 120_000,
+  timeout: 180_000,
+  // The first picture of a match can take many seconds without a graphics card.
+  expect: { timeout: 30_000 },
   fullyParallel: true,
   // Rendering runs on the CPU here, so more workers would only starve each other.
-  workers: 3,
+  workers: 2,
   use: {
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 960, height: 540 },
