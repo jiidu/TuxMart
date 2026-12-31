@@ -27,7 +27,11 @@ function mesh(geometry, material, [x, y, z]) {
 
 const asMaterial = (material) => (typeof material === 'number' ? paint(material) : material);
 
+/** Rounding takes some 25 times as many triangles, so large plain parts use a radius of 0. */
 export function box([width, height, depth], material, position = [0, 0, 0], radius = 0.03) {
+  if (radius === 0) {
+    return mesh(new THREE.BoxGeometry(width, height, depth), asMaterial(material), position);
+  }
   const safeRadius = Math.min(radius, width / 2.1, height / 2.1, depth / 2.1);
   const geometry = new RoundedBoxGeometry(width, height, depth, 2, safeRadius);
   return mesh(geometry, asMaterial(material), position);
@@ -38,8 +42,15 @@ export function cylinder(top, bottom, height, material, position = [0, 0, 0], se
   return mesh(geometry, asMaterial(material), position);
 }
 
-export function ball(radius, material, position = [0, 0, 0], scale = [1, 1, 1]) {
-  const result = mesh(new THREE.SphereGeometry(radius, 20, 14), asMaterial(material), position);
+export function ball(
+  radius,
+  material,
+  position = [0, 0, 0],
+  scale = [1, 1, 1],
+  [widthSegments, heightSegments] = [20, 14],
+) {
+  const geometry = new THREE.SphereGeometry(radius, widthSegments, heightSegments);
+  const result = mesh(geometry, asMaterial(material), position);
   result.scale.set(...scale);
   return result;
 }

@@ -1,35 +1,32 @@
-import { CHARACTERS } from '../data/characters.js';
+import { CHARACTER_BY_ID, CHARACTERS } from '../data/characters.js';
 import { GRAPHICS } from '../data/graphics.js';
 import { DIFFICULTIES, MODES } from '../data/modes.js';
 import { STORES } from '../data/stores.js';
+import { formatTime } from '../i18n/format.js';
+import { currentLanguage, LANGUAGES, texts } from '../i18n/index.js';
 import { RACER_COLORS } from '../view/racerModel.js';
-import { cssColor, element, formatTime } from './dom.js';
+import { cssColor, element } from './dom.js';
 import { load, save } from './storage.js';
 
+const PLAYER_COUNTS = [{ id: '1' }, { id: '2' }];
 const DEFAULT_CHOICES = {
   mode: 'list',
   store: 'corner',
   players: '1',
   difficulty: 'normal',
   graphics: 'retro',
-  character0: 'raija',
+  character0: 'tux',
   character1: 'pipsa',
 };
-const STAT_NAMES = {
-  speed: 'Vauhti',
-  acceleration: 'Kiihtyvyys',
-  handling: 'Ohjaus',
-  weight: 'Paino',
-};
-const CONTROLS = [
-  ['Liiku', 'W A S D', '← ↑ ↓ →'],
-  ['Spurtti ja tönäisy', 'Välilyönti', 'Enter / oikea Shift'],
-  ['Heitä tuote / käytä esine', 'Q', '. (piste)'],
-  ['Jätä tai ota kärry', 'E', ', (pilkku)'],
-];
+/** The language chosen on an earlier visit, if any. */
+export function savedLanguage() {
+  return load('choices', {}).language;
+}
 
-export function createMenu(images, onStart) {
-  const choices = { ...DEFAULT_CHOICES, ...load('choices', {}) };
+/** `onLanguage` is called with a new language, after which the menu has to be created again. */
+export function createMenu(images, { onStart, onLanguage }) {
+  const { menu, modes, stores, difficulties, graphics, characters } = texts();
+  const choices = { ...DEFAULT_CHOICES, ...load('choices', {}), language: currentLanguage() };
   const form = element('form', { className: 'menu' });
 
   const update = () => {
@@ -51,13 +48,13 @@ export function createMenu(images, onStart) {
         style: { '--player': cssColor(RACER_COLORS[player]) },
       },
       choiceGroup(
-        `Pelaaja ${player + 1}`,
+        menu.player(player + 1),
         `character${player}`,
         CHARACTERS,
         choices,
         (character) => [
           element('img', { src: images.characters[character.id], alt: '' }),
-          element('span', {}, character.name.split(' ')[0]),
+          element('span', {}, characters[character.id].name.split(' ')[0]),
         ],
       ),
       detail,
@@ -68,7 +65,10 @@ export function createMenu(images, onStart) {
       'header',
       { className: 'masthead' },
       element('h1', {}, 'TuxMart'),
-      element('p', {}, 'Lista käteen, kärry liikkeelle ja muut pois tieltä.'),
+      element('p', {}, menu.tagline),
+      choiceGroup(menu.language, 'language', LANGUAGES, choices, ({ name }) => [
+        element('strong', {}, name),
+      ]),
     ),
     element(
       'div',
@@ -76,8 +76,10 @@ export function createMenu(images, onStart) {
       element(
         'div',
         { className: 'menu-column' },
-        choiceGroup('Pelimuoto', 'mode', MODES, choices, describe),
-        choiceGroup('Kauppa', 'store', STORES, choices, describeStore),
+        choiceGroup(menu.mode, 'mode', MODES, choices, ({ id }) => describe(modes[id])),
+        choiceGroup(menu.store, 'store', STORES, choices, ({ id }) =>
+          describeStore(id, stores[id]),
+        ),
       ),
       element(
         'div',
@@ -85,31 +87,29 @@ export function createMenu(images, onStart) {
         element(
           'div',
           { className: 'menu-row' },
-          choiceGroup(
-            'Pelaajia',
-            'players',
-            [
-              { id: '1', name: 'Yksi' },
-              { id: '2', name: 'Kaksi' },
-            ],
-            choices,
-            (option) => [element('strong', {}, option.name)],
-          ),
-          choiceGroup('Vastustajat', 'difficulty', DIFFICULTIES, choices, (option) => [
-            element('strong', {}, option.name),
+          choiceGroup(menu.players, 'players', PLAYER_COUNTS, choices, ({ id }) => [
+            element('strong', {}, menu.playerCounts[id]),
+          ]),
+          choiceGroup(menu.difficulty, 'difficulty', DIFFICULTIES, choices, ({ id }) => [
+            element('strong', {}, difficulties[id]),
           ]),
         ),
         characterPicker(0, detail0),
         characterPicker(1, detail1),
-        choiceGroup('Grafiikka', 'graphics', GRAPHICS, choices, (option) => [
-          element('strong', {}, option.name),
+        choiceGroup(menu.graphics, 'graphics', GRAPHICS, choices, ({ id }) => [
+          element('strong', {}, graphics[id]),
         ]),
-        element('button', { type: 'submit', className: 'primary' }, 'Kauppaan!'),
+        element('button', { type: 'submit', className: 'primary' }, menu.start),
       ),
     ),
     controlsTable(),
   );
-  form.addEventListener('change', update);
+  form.addEventListener('change', ({ target }) => {
+    update();
+    if (target.name !== 'language') return;
+    save('choices', choices);
+    onLanguage(choices.language);
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     update();
@@ -153,32 +153,35 @@ function describe({ name, description }) {
   return [element('strong', {}, name), element('span', {}, description)];
 }
 
-function describeStore(store) {
-  const best = load('bestTimes', {})[store.id];
-  const record = best ? [element('em', {}, `Ennätys ${formatTime(best)}`)] : [];
+function describeStore(storeId, store) {
+  const best = load('bestTimes', {})[storeId];
+  const record = best ? [element('em', {}, texts().menu.record(formatTime(best)))] : [];
   return [...describe(store), ...record];
 }
 
 function characterDetails(characterId) {
-  const character = CHARACTERS.find(({ id }) => id === characterId);
-  const stats = Object.entries(STAT_NAMES).map(([stat, name]) =>
+  const { stats: values } = CHARACTER_BY_ID[characterId];
+  const { name, bio } = texts().characters[characterId];
+  const stats = Object.entries(texts().menu.stats).map(([stat, label]) =>
     element(
       'li',
       {},
-      element('span', {}, name),
-      element('meter', { min: 0, max: 5, value: character.stats[stat], title: name }),
+      element('span', {}, label),
+      element('meter', { min: 0, max: 5, value: values[stat], title: label }),
     ),
   );
   return element(
     'div',
     {},
-    element('strong', {}, character.name),
-    element('p', {}, character.bio),
+    element('strong', {}, name),
+    element('p', {}, bio),
     element('ul', { className: 'stats' }, ...stats),
   );
 }
 
 function controlsTable() {
+  const { menu } = texts();
+  const headings = [menu.controlsTitle, menu.player(1), menu.player(2)];
   const cells = (tag, values) => values.map((value) => element(tag, {}, value));
   return element(
     'section',
@@ -186,16 +189,9 @@ function controlsTable() {
     element(
       'table',
       {},
-      element('thead', {}, element('tr', {}, ...cells('th', ['Ohjaus', 'Pelaaja 1', 'Pelaaja 2']))),
-      element('tbody', {}, ...CONTROLS.map((row) => element('tr', {}, ...cells('td', row)))),
+      element('thead', {}, element('tr', {}, ...cells('th', headings))),
+      element('tbody', {}, ...menu.controls.map((row) => element('tr', {}, ...cells('td', row)))),
     ),
-    element(
-      'p',
-      {},
-      'Jätä kärry, hae listan tuote jalan ja heitä se kärryyn. Heitto voi mennä ohi, ja kärry voi ' +
-        'karata rampilla tai liukuhihnalla, joten muista mihin sen jätit. Myös kärryn viereen ' +
-        'kävely riittää. Spurtilla tönäisty kilpailija pudottaa ostoksen. Yksin pelatessa ' +
-        'molemmat näppäinrivit ja peliohjaimet toimivat. Esc pysäyttää pelin, M mykistää äänet.',
-    ),
+    element('p', {}, menu.help),
   );
 }

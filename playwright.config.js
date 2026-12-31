@@ -10,6 +10,8 @@ export default defineConfig({
   workers: 3,
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Most tests look for the Finnish texts; the language test sets its own locale.
+    locale: 'fi-FI',
     viewport: { width: 960, height: 540 },
     launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] },
   },

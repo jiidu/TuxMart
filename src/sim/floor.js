@@ -1,8 +1,9 @@
 import { PRODUCTS } from '../data/products.js';
 import { CONVEYOR_SPEED, SLIDE_SPEED, TILE_SIZE } from './constants.js';
 import { createRandom, shuffled } from './random.js';
+import { createRide } from './rides.js';
 
-const SOLID_TILES = new Set(['#', 'S', 'C', 'R']);
+const SOLID_TILES = new Set(['#', 'S', 'C', 'R', 'F']);
 const SLIDE = 's';
 const CONVEYORS = { '<': [-1, 0], '>': [1, 0], '^': [0, -1], v: [0, 1] };
 export const NEIGHBOURS = [
@@ -25,6 +26,7 @@ export class Floor {
     this.finishTiles = this.findTiles('X');
     this.powerupTiles = this.findTiles('o');
     this.displays = this.placeDisplays();
+    this.rides = (store.rides ?? []).map((ride, index) => createRide(this, ride, index));
   }
 
   tileAt(column, row) {
@@ -41,6 +43,19 @@ export class Floor {
       if (tile === symbol) found.push({ column, row, ...this.centre(column, row) });
     });
     return found;
+  }
+
+  /** Fountains are drawn as squares of F; returns the middle and the width of each square. */
+  findFountains() {
+    const isFountain = (column, row) => this.tileAt(column, row) === 'F';
+    return this.findTiles('F')
+      .filter(({ column, row }) => !isFountain(column - 1, row) && !isFountain(column, row - 1))
+      .map(({ column, row }) => {
+        let tiles = 1;
+        while (isFountain(column + tiles, row)) tiles += 1;
+        const middle = this.centre(column + (tiles - 1) / 2, row + (tiles - 1) / 2);
+        return { ...middle, tiles };
+      });
   }
 
   forEachTile(visit) {
@@ -83,6 +98,16 @@ export class Floor {
       return ramp.north + (ramp.south - ramp.north) * share;
     }
     return platforms.find((area) => contains(area, column, row))?.height ?? 0;
+  }
+
+  /** The height of a body that may be on a ride through the air. */
+  elevationOf(body) {
+    return body.ride?.height ?? this.heightAt(body.x, body.z);
+  }
+
+  /** The ride that starts on the given tile, if any. */
+  rideFrom(column, row) {
+    return this.rides.find(({ start }) => start.column === column && start.row === row);
   }
 
   /** Downhill direction multiplied by steepness; zero on level floor. */
@@ -144,16 +169,25 @@ export class Floor {
     const distances = new Float32Array(this.rows * this.columns).fill(Infinity);
     const queue = targets.map(({ column, row }) => ({ column, row }));
     queue.forEach(({ column, row }) => (distances[row * this.columns + column] = 0));
+    const reach = (column, row, distance) => {
+      const index = row * this.columns + column;
+      if (distances[index] <= distance) return;
+      distances[index] = distance;
+      queue.push({ column, row });
+    };
     for (let next = 0; next < queue.length; next += 1) {
       const { column, row } = queue[next];
-      const distance = distances[row * this.columns + column] + 1;
+      const distance = distances[row * this.columns + column];
       for (const [dx, dz] of this.openSides(column, row)) {
         // The search runs backwards from the target, so the racer would move the other way.
         if (this.isClimbingSlide(column + dx, row + dz, -dz)) continue;
-        const index = (row + dz) * this.columns + column + dx;
-        if (distances[index] <= distance) continue;
-        distances[index] = distance;
-        queue.push({ column: column + dx, row: row + dz });
+        // Whoever steps on the start of a ride is carried off, so nobody can walk across it.
+        if (this.rideFrom(column + dx, row + dz)) continue;
+        reach(column + dx, row + dz, distance + 1);
+      }
+      for (const { start, end, costInTiles } of this.rides) {
+        if (end.column !== column || end.row !== row) continue;
+        reach(start.column, start.row, distance + costInTiles);
       }
     }
     return distances;
@@ -191,11 +225,12 @@ export class Floor {
     return impact;
   }
 
-  /** Whether a body of the given radius can travel straight between two points. */
+  /** Whether a body can travel straight between two points without being caught by a ride. */
   isPathClear(from, to, radius) {
     const sampleSpacing = 0.4;
     const length = Math.hypot(to.x - from.x, to.z - from.z);
     const samples = Math.ceil(length / sampleSpacing);
+    const goal = this.toTile(to.x, to.z);
     for (let sample = 1; sample <= samples; sample += 1) {
       const share = sample / samples;
       const x = from.x + (to.x - from.x) * share;
@@ -203,7 +238,9 @@ export class Floor {
       const blocked = [-radius, radius].some((dx) =>
         [-radius, radius].some((dz) => SOLID_TILES.has(this.symbolAt(x + dx, z + dz))),
       );
-      if (blocked) return false;
+      const { column, row } = this.toTile(x, z);
+      const isGoal = column === goal.column && row === goal.row;
+      if (blocked || (!isGoal && this.rideFrom(column, row))) return false;
     }
     return true;
   }

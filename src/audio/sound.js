@@ -1,3 +1,4 @@
+import { currentLanguage } from '../i18n/index.js';
 import { Music } from './music.js';
 import { createNoise } from './noise.js';
 
@@ -42,14 +43,14 @@ export class Sound {
     this.music?.start(options);
   }
 
-  /** Reads a line over the store loudspeaker, if the system has a Finnish voice. */
+  /** Reads a line over the store loudspeaker, if the system has a voice for the language. */
   announce(text) {
     if (this.isMuted) return;
     const chimeSeconds = 0.9;
     this.melody([659, 523, 784], 0.25, { length: 0.6, type: 'sine', volume: 0.2 });
     const voice = window.speechSynthesis
       ?.getVoices()
-      .find(({ lang }) => lang.toLowerCase().startsWith('fi'));
+      .find(({ lang }) => lang.toLowerCase().startsWith(currentLanguage()));
     if (!voice) return;
     this.speechTimer = setTimeout(() => {
       const speech = new SpeechSynthesisUtterance(text);
@@ -129,12 +130,28 @@ export class Sound {
       slip: () => this.tone(300, { slideTo: 1200, length: 0.35, type: 'sine' }),
       robotHit: () => this.melody([220, 180], 0.1, { type: 'square', length: 0.12 }),
       powerup: () => this.melody([587, 740, 880, 1175], 0.05, { length: 0.12 }),
+      rideStart: () => this.playRide(event.route.kind),
+      rideEnd: () => this.thud({ frequency: 320, length: 0.25 }),
       cartLeft: () => this.tone(330, { slideTo: 220 }),
       cartTaken: () => this.tone(220, { slideTo: 330 }),
     };
     reactions[event.type]?.();
     if (isOwn) ownReactions[event.type]?.();
     if (event.type === 'usePowerup') this.playPowerup(event.powerupId);
+  }
+
+  playRide(kind) {
+    const reactions = {
+      vacuum: () => {
+        this.thud({ frequency: 1800, length: 1.6, volume: 0.3 });
+        this.tone(140, { slideTo: 900, length: 1.4, type: 'sawtooth', volume: 0.1 });
+      },
+      catapult: () => {
+        this.thud({ frequency: 400, length: 0.3 });
+        this.tone(180, { slideTo: 1100, length: 0.7, type: 'sine' });
+      },
+    };
+    reactions[kind]();
   }
 
   playPowerup(powerupId) {

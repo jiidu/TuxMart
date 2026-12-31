@@ -1,7 +1,10 @@
 import * as THREE from 'three';
-import { formatMarkka, PRODUCT_BY_ID } from '../data/products.js';
+import { PRODUCT_BY_ID } from '../data/products.js';
+import { formatMarkka } from '../i18n/format.js';
+import { texts } from '../i18n/index.js';
 import { TILE_SIZE } from '../sim/constants.js';
 import { createRandom, pick } from '../sim/random.js';
+import { FountainModel } from './fountainModel.js';
 import {
   ball,
   box,
@@ -14,6 +17,7 @@ import {
   sign,
 } from './primitives.js';
 import { createProduct } from './productModels.js';
+import { createRideModel } from './rideModels.js';
 
 export const WALL_HEIGHT = 3.2;
 const SHELF_HEIGHT = 1.9;
@@ -22,17 +26,11 @@ const GOODS_PER_LEVEL = 6;
 const GOODS_COLORS = [
   0xe85d4a, 0xf4b942, 0x4aa8a0, 0x5b7fd1, 0xf3efe2, 0x8bbf56, 0xd980a8, 0x8a5fb0,
 ];
+// There are hundreds of bushes, so each one is kept simple.
+const BUSH_SEGMENTS = [12, 8];
 const LEAF_COLORS = [0x4f8f3a, 0x79b356, 0x5fa04a];
-const POSTERS = [
-  'KAKSI YHDEN HINNALLA',
-  'KÄRRYT PALAUTETAAN!',
-  'ÄLÄ JUOKSE (NIIN LUJAA)',
-  'TUORETTA JO EILEN',
-  'KASSALLE →',
-  'KYSY MYYJÄLTÄ, JOS LÖYDÄT',
-];
 
-/** Builds everything in a store that never changes, plus the conveyor belt animation. */
+/** Builds everything in a store that stays in place, such as shelves, belts, fountains and rides. */
 export class StoreModel {
   constructor(floor) {
     this.floor = floor;
@@ -46,10 +44,16 @@ export class StoreModel {
     this.addDisplays();
     this.addPosters();
     if (this.theme.neon) this.addNeon();
+    this.fountains = floor
+      .findFountains()
+      .map((fountain) => new FountainModel(fountain, floor.heightAt(fountain.x, fountain.z)));
+    this.rideModels = floor.rides.map(createRideModel);
+    [...this.fountains, ...this.rideModels].forEach(({ object }) => this.object.add(object));
   }
 
   update(dt) {
     this.beltTexture.offset.y -= dt * 1.3;
+    [...this.fountains, ...this.rideModels].forEach((model) => model.update(dt));
   }
 
   addFloor() {
@@ -91,8 +95,8 @@ export class StoreModel {
     if (height === 0) return;
     const thickness = height - 0.02;
     this.object.add(
-      box([width, thickness, depth], this.theme.wall, [x, thickness / 2, z], 0.001),
-      box([width + 0.1, 0.25, depth + 0.1], this.theme.trim, [x, height - 0.15, z], 0.001),
+      box([width, thickness, depth], this.theme.wall, [x, thickness / 2, z], 0),
+      box([width + 0.1, 0.25, depth + 0.1], this.theme.trim, [x, height - 0.15, z], 0),
     );
   }
 
@@ -147,11 +151,17 @@ export class StoreModel {
 
   /** Railings are planters, now and then with a birch in them. */
   addPlanter(parts, x, z) {
-    parts.add(box([TILE_SIZE, 0.6, TILE_SIZE], this.theme.trim, [x, 0.3, z], 0.05));
+    parts.add(box([TILE_SIZE, 0.6, TILE_SIZE], this.theme.trim, [x, 0.3, z], 0));
     const bushes = [-0.6, 0.6].flatMap((dx) =>
       [-0.6, 0.6].map((dz) => {
         const size = 0.42 + this.random() * 0.14;
-        return ball(size, pick(this.random, LEAF_COLORS), [x + dx, 0.68, z + dz], [1, 0.7, 1]);
+        return ball(
+          size,
+          pick(this.random, LEAF_COLORS),
+          [x + dx, 0.68, z + dz],
+          [1, 0.7, 1],
+          BUSH_SEGMENTS,
+        );
       }),
     );
     parts.add(...bushes);
@@ -168,11 +178,11 @@ export class StoreModel {
     const { wall, trim } = this.theme;
     const storeys = this.floor.store.platforms?.map(({ height }) => height) ?? [];
     const top = Math.max(0, ...storeys) + WALL_HEIGHT;
-    parts.add(box([TILE_SIZE, top, TILE_SIZE], wall, [x, top / 2, z], 0.001));
-    parts.add(box([TILE_SIZE + 0.05, 0.25, TILE_SIZE + 0.05], trim, [x, top, z], 0.001));
+    parts.add(box([TILE_SIZE, top, TILE_SIZE], wall, [x, top / 2, z], 0));
+    parts.add(box([TILE_SIZE + 0.05, 0.25, TILE_SIZE + 0.05], trim, [x, top, z], 0));
     // Covers the top so that only a thin edge of the trim shows.
-    parts.add(box([TILE_SIZE, 0.3, TILE_SIZE], wall, [x, top, z], 0.001));
-    parts.add(box([TILE_SIZE + 0.05, 0.2, TILE_SIZE + 0.05], trim, [x, 0.1, z], 0.001));
+    parts.add(box([TILE_SIZE, 0.3, TILE_SIZE], wall, [x, top, z], 0));
+    parts.add(box([TILE_SIZE + 0.05, 0.2, TILE_SIZE + 0.05], trim, [x, 0.1, z], 0));
   }
 
   /** Spare stock on top of the shelves, except where a product is on display. */
@@ -196,9 +206,9 @@ export class StoreModel {
     const board = TILE_SIZE - 0.1;
     parts.add(box([TILE_SIZE, 0.22, TILE_SIZE], shelf, [x, 0.11, z]));
     // The solid core sits behind the goods, which fill the outer edge of the shelf.
-    parts.add(box([board - 0.9, SHELF_HEIGHT, board - 0.9], shelf, [x, SHELF_HEIGHT / 2, z]));
+    parts.add(box([board - 0.9, SHELF_HEIGHT, board - 0.9], shelf, [x, SHELF_HEIGHT / 2, z], 0));
     for (const level of SHELF_LEVELS) {
-      parts.add(box([board, 0.06, board], trim, [x, level - 0.18, z]));
+      parts.add(box([board, 0.06, board], trim, [x, level - 0.18, z], 0));
     }
     parts.add(box([TILE_SIZE, 0.1, TILE_SIZE], shelf, [x, SHELF_HEIGHT, z]));
   }
@@ -208,7 +218,7 @@ export class StoreModel {
     parts.add(box([1, 0.04, TILE_SIZE - 0.3], 0x2a2d33, [x, 0.92, z]));
     parts.add(box([0.5, 0.35, 0.12], 0x2a2d33, [x + 0.4, 1.2, z + 0.7]));
     parts.add(box([0.09, 2.3, 0.09], 0x8a939c, [x, 1.15, z - 1]));
-    const board = sign('KASSA', {
+    const board = sign(texts().signs.checkout, {
       width: 1.6,
       height: 0.6,
       background: '#1f8f55',
@@ -305,7 +315,8 @@ export class StoreModel {
   }
 
   createPriceTag({ productId, x, z, facing: [dx, dz] }) {
-    const { brand, price } = PRODUCT_BY_ID[productId];
+    const { brand } = texts().products[productId];
+    const { price } = PRODUCT_BY_ID[productId];
     const tag = sign(`${brand} ${formatMarkka(price)}`, {
       width: 2.3,
       height: 0.5,
@@ -324,9 +335,10 @@ export class StoreModel {
 
   addPosters() {
     const spacing = 11;
+    const { posters } = texts().signs;
     const count = Math.floor(this.floor.width / spacing);
     for (let index = 0; index < count; index += 1) {
-      const text = POSTERS[(index + this.floor.store.seed) % POSTERS.length];
+      const text = posters[(index + this.floor.store.seed) % posters.length];
       const poster = sign(text, { width: 5, height: 0.9, background: '#fff4d2', color: '#c8321f' });
       const x = ((index + 0.5) * this.floor.width) / count;
       poster.position.set(x, this.floor.heightAt(x, TILE_SIZE) + 2.5, TILE_SIZE + 0.05);
