@@ -3,7 +3,7 @@
 Ten bargains, one mall and four shopping carts. TuxMart is a 3D shopping cart racing party game for
 one or two players, played in the browser.
 
-![Pushing a cart down an empty aisle towards the checkout](docs/screenshot.webp)
+![Tux wins a pineapple in the mall and stars in its advert](docs/screenshot.webp)
 
 - A four-storey mall with escalators and fountains
 - Shortcuts through the air: central vacuum tubes and catapults
