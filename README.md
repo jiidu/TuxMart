@@ -1,7 +1,7 @@
 # TuxMart
 
-Ten bargains, one mall and four shopping carts. TuxMart is a 3D shopping cart racing party game for
-one or two players, played in the browser.
+Ten bargains, one mall and four shopping carts. TuxMart is a free and open source 3D shopping
+cart racing party game for one or two players, played in the browser and built with Three.js.
 
 ![Tux races three rivals through the mall, where a jungle meets Paris](docs/screenshot.webp)
 
@@ -84,6 +84,12 @@ npm run test:e2e  # browser tests, needs `npx playwright install chromium` once
 ```
 
 `?demo` in the address lets the computer play for you, and `?demo&speed=8` does it faster.
+
+## Contributing
+
+Bug reports and ideas are welcome as [issues](https://github.com/jiidu/TuxMart/issues). For a code
+change, open a pull request to the `dev` branch, and run `npm run format`, `npm test` and
+`npm run build` first. Contributions are published under the same license as the game.
 
 ## Credits
 
