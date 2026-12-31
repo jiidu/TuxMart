@@ -172,18 +172,13 @@ test('nothing blocks the way of those who drive straight ahead at the start', ()
   }
 });
 
-test('the arrows of a signpost are right for whoever reads that side', () => {
-  const north = { x: 0, z: -1 };
-  const east = { x: 1, z: 0 };
-  // Somebody south of the sign reads its southern side while looking north.
-  const [southSide, eastSide, northSide] = [0, Math.PI / 2, Math.PI];
+test('the arrows of a signpost are right for somebody who looks north at it', () => {
   const quarter = Math.PI / 2;
   const isClose = (angle, wanted) => assert.ok(Math.abs(Math.cos(angle - wanted) - 1) < 1e-9);
-  isClose(arrowAngle(north, southSide), 0);
-  isClose(arrowAngle(east, southSide), quarter);
-  isClose(arrowAngle(east, northSide), -quarter);
-  isClose(arrowAngle(north, northSide), Math.PI);
-  isClose(arrowAngle(north, eastSide), quarter);
+  isClose(arrowAngle({ x: 0, z: -1 }), 0);
+  isClose(arrowAngle({ x: 1, z: 0 }), quarter);
+  isClose(arrowAngle({ x: -1, z: 0 }), -quarter);
+  isClose(arrowAngle({ x: 0, z: 1 }), Math.PI);
 });
 
 test('there is room around the checkouts', () => {

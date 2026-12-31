@@ -15,7 +15,7 @@ export const MALL = {
     sun: 2.4,
     ambient: 1.6,
   },
-  music: { tempo: 146 },
+  music: { tempo: 104 },
   robots: [
     [
       [14, 18],

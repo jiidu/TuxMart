@@ -9,6 +9,7 @@ const WHITE = '#ffffff';
 const POST = 0x4b5560;
 export const CHECKOUT_COLOR = 0x1f8f55;
 const ROW = { width: 2.4, height: 0.5, spacing: 0.57, lowest: 1.2 };
+const BOARD_DEPTH = 0.2;
 // Arrows point in one of this many directions, as on real signs.
 const ARROW_DIRECTIONS = 8;
 const GATE = { height: 6.2, board: { width: 9, height: 1.5 } };
@@ -33,9 +34,9 @@ function createBoard(text, { width, height, color }) {
 }
 
 /**
- * A square pillar that stands still and lists the other departments and the checkout on all four
- * sides. The arrows of each side are right for those who read that side: up means straight ahead,
- * and down means turning back.
+ * A board that stands still and lists the other departments and the checkout. It faces south,
+ * because the escalators bring everybody up from there. An arrow up means straight ahead, and one
+ * down means turning back.
  */
 export function createSignpost(floor, post) {
   const here = floor.departmentAt(post.column, post.row)?.id;
@@ -49,40 +50,29 @@ export function createSignpost(floor, post) {
   ].map((place) => ({ ...place, direction: directionFrom(floor, post, place.targets) }));
   const height = places.length * ROW.spacing;
   const middle = ROW.lowest + height / 2;
-  const sides = [0, 1, 2, 3].map((index) => {
-    const turn = (index * Math.PI) / 2;
-    const side = createDirectory(places, turn);
-    const outward = ROW.width / 2 + 0.01;
-    side.position.set(Math.sin(turn) * outward, middle, Math.cos(turn) * outward);
-    side.rotation.y = turn;
-    return side;
-  });
+  const directory = createDirectory(places);
+  directory.position.set(0, middle, BOARD_DEPTH / 2 + 0.01);
   const stand = merged(
     group(
       cylinder(1, 1.1, 0.5, 0xf2ead8, [0, 0.25, 0], 24),
       cylinder(0.86, 0.86, 0.04, 0x4f8f3a, [0, 0.52, 0], 24),
       cylinder(0.12, 0.14, ROW.lowest, POST, [0, ROW.lowest / 2, 0], 10),
-      box([ROW.width, height, ROW.width], POST, [0, middle, 0], 0),
+      box([ROW.width + 0.12, height + 0.12, BOARD_DEPTH], POST, [0, middle, 0], 0),
     ),
   );
-  const signpost = group(stand, ...sides);
+  const signpost = group(stand, directory);
   signpost.position.set(post.x, floor.heightAt(post.x, post.z), post.z);
   return signpost;
 }
 
-/**
- * How far an arrow turns clockwise from pointing up, for somebody who reads a sign that faces
- * `turn`, where 0 is south.
- */
-export function arrowAngle({ x, z }, turn) {
-  const forwards = -x * Math.sin(turn) - z * Math.cos(turn);
-  const sideways = x * Math.cos(turn) - z * Math.sin(turn);
+/** How far an arrow turns clockwise from pointing up, for somebody who looks north at the sign. */
+export function arrowAngle({ x, z }) {
   const step = (Math.PI * 2) / ARROW_DIRECTIONS;
-  return Math.round(Math.atan2(sideways, forwards) / step) * step;
+  return Math.round(Math.atan2(x, -z) / step) * step;
 }
 
-/** All the names and arrows on one side of a signpost, the first one lowest. */
-function createDirectory(places, turn) {
+/** All the names and arrows of a signpost, the first one lowest. */
+function createDirectory(places) {
   const height = places.length * ROW.spacing;
   const pixelsPerMetre = 110;
   const size = [ROW.width * pixelsPerMetre, height * pixelsPerMetre];
@@ -99,7 +89,7 @@ function createDirectory(places, turn) {
       pen.fillStyle = WHITE;
       pen.fillText(name, 0.12, top + ROW.height * 0.54, ROW.width - 0.7);
       const arrowPlace = [ROW.width - 0.3, top + ROW.height / 2];
-      drawArrow(pen, arrowPlace, arrowAngle(direction, turn));
+      drawArrow(pen, arrowPlace, arrowAngle(direction));
     });
   });
   const material = new THREE.MeshStandardMaterial({

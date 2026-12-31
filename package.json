@@ -4,6 +4,22 @@
   "private": true,
   "license": "GPL-3.0-only",
   "description": "A 3D shopping cart racing party game for the browser",
+  "keywords": [
+    "game",
+    "browser-game",
+    "party-game",
+    "racing-game",
+    "split-screen",
+    "threejs",
+    "webgl",
+    "tux"
+  ],
+  "homepage": "https://github.com/jiidu/TuxMart#readme",
+  "bugs": "https://github.com/jiidu/TuxMart/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jiidu/TuxMart.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
