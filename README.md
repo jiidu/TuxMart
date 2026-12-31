@@ -1,19 +1,16 @@
 # TuxMart
 
-Grab the shopping list, get the cart rolling and shove everyone else out of the way. TuxMart is a 3D
-shopping cart racing party game for one or two players, played in the browser.
+Ten bargains, one mall and four shopping carts. TuxMart is a 3D shopping cart racing party game for
+one or two players, played in the browser.
 
 ![Pushing a cart down an empty aisle towards the checkout](docs/screenshot.webp)
 
-- Six stores, from a small corner shop to a four-storey mall with escalators and fountains
+- A four-storey mall with escalators and fountains
 - Shortcuts through the air: central vacuum tubes and catapults
-- Four game modes, including a cup that runs through every store
-- Seven characters, led by Tux the penguin, and computer drivers to fill the empty places
+- Four characters: Tux, Ricky Rocket, Max Muscle and Birgitta Book
+- Computer drivers who do not always know where they are going
 - Split screen for two players, with keyboard or gamepads
 - A chunky 1999 look by default, with a detailed and a light alternative
-
-The game is in English and Finnish. It follows the language of the browser, and the menu has a
-switch.
 
 ## A tribute
 
@@ -35,14 +32,18 @@ npm run build    # production build in dist/
 npm run preview  # serves the production build
 ```
 
-## Game modes
+## How to play
 
-| Mode          | Goal                                                                        |
-| ------------- | --------------------------------------------------------------------------- |
-| Shopping Race | Fetch the listed products on foot, throw them in your cart, check out first |
-| Bargain Rush  | One offer at a time; the faster you grab it, the more points it is worth    |
-| Time Trial    | A solo time trial with a fixed list, medals and a saved record              |
-| Cart Cup      | A list race in every store, with points added up                            |
+1. A product is announced. Everybody races to it, and the first one there gets its price as points.
+2. After a short break the next one is announced, ten in all.
+3. Then the checkouts call: whoever is late is disqualified. The most points win.
+
+You can also check out early by waiting in a checkout lane for a moment. That secures your points,
+but you will not get any more.
+
+A hard crash can spill products, and their points, out of your cart. So can a rival who runs into
+it, even while it is parked. Leave the cart, fetch them on foot and throw them back in, before
+somebody else takes them.
 
 ## Controls
 
@@ -53,10 +54,8 @@ npm run preview  # serves the production build
 | Throw / power-up   | Q        | `.`                 | X              |
 | Leave or take cart | E        | `,`                 | B              |
 
-A hard crash can spill products out of your cart, and so can a rival who runs into it, even while it
-is parked. Fetch them on foot and throw them back in, before somebody else takes them.
-
-Esc pauses and M mutes. A lone player can use either set of keys.
+The game shows the right key when you need it. Esc pauses and M mutes. A lone player can use either
+set of keys.
 
 ## Graphics settings
 
@@ -64,24 +63,18 @@ Esc pauses and M mutes. A lone player can use either set of keys.
 - **Fancy** – full resolution with shadows
 - **Light** – for computers without a proper graphics card
 
-Loudspeaker announcements are read aloud when the system has a voice for the chosen language; the
-text is always shown.
+The offers are read aloud when the system has an English voice.
 
 ## Structure
 
-- `src/data` – stores (as text floor plans), characters, products, power-ups and modes
-- `src/i18n` – all texts, one file per language
+- `src/data` – the mall (as a text floor plan), characters, products, power-ups and all texts
 - `src/sim` – rules, physics, navigation and computer drivers; no rendering or browser APIs
 - `src/view` – Three.js models, effects and cameras; reads the simulation state
 - `src/ui` – menu, match overlay, minimap and dialogs
 - `src/audio`, `src/input` – synthesised sound, keyboard and gamepads
 
-To add a store, add an entry to `src/data/stores.js` and its name to every language file. The unit
-tests check that every product and checkout can be reached and that computer drivers can finish the
-race.
-
-To add a language, translate a copy of `src/i18n/en.js` and list it in `src/i18n/index.js`. The unit
-tests check that no text is missing.
+The unit tests check that everything in the mall can be reached and that computer drivers can play
+whole matches.
 
 ## Testing
 

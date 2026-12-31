@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { PRODUCT_BY_ID } from '../data/products.js';
-import { formatMarkka } from '../i18n/format.js';
-import { texts } from '../i18n/index.js';
+import { TEXTS } from '../data/texts.js';
 import { TILE_SIZE } from '../sim/constants.js';
 import { createRandom, pick } from '../sim/random.js';
 import { FountainModel } from './fountainModel.js';
@@ -43,7 +42,6 @@ export class StoreModel {
     this.addGoods();
     this.addDisplays();
     this.addPosters();
-    if (this.theme.neon) this.addNeon();
     this.fountains = floor
       .findFountains()
       .map((fountain) => new FountainModel(fountain, floor.heightAt(fountain.x, fountain.z)));
@@ -110,11 +108,9 @@ export class StoreModel {
 
   addTiles() {
     const parts = new THREE.Group();
-    const ice = paint(0xa9ecff, { roughness: 0.08, metalness: 0.15 });
-    const slide = paint(0xffc22e, { roughness: 0.2 });
     const belt = new THREE.MeshStandardMaterial({ map: this.beltTexture, roughness: 0.8 });
-    const surfaces = { '~': ice, X: glow(0x3ecf7a, 0.3), s: slide };
-    const beltTurns = { '^': 0, '<': Math.PI / 2, v: Math.PI, '>': -Math.PI / 2 };
+    const surfaces = { X: glow(0x3ecf7a, 0.3) };
+    const beltTurns = { '^': 0, v: Math.PI };
     const builders = {
       S: (target, x, z) => {
         this.addShelf(target, x, z);
@@ -142,9 +138,7 @@ export class StoreModel {
     const north = this.floor.heightAt(x, z - half);
     const south = this.floor.heightAt(x, z + half);
     const length = Math.hypot(TILE_SIZE, south - north);
-    const isAlongX = Math.abs(Math.sin(turn)) > 0.5;
-    const size = isAlongX ? [length, TILE_SIZE] : [TILE_SIZE, length];
-    const plane = flatPlane(...size, material, x, (north + south) / 2 + lift, z);
+    const plane = flatPlane(TILE_SIZE, length, material, x, (north + south) / 2 + lift, z);
     plane.rotation.set(-Math.PI / 2 + Math.atan2(north - south, TILE_SIZE), 0, turn);
     this.object.add(plane);
   }
@@ -218,7 +212,7 @@ export class StoreModel {
     parts.add(box([1, 0.04, TILE_SIZE - 0.3], 0x2a2d33, [x, 0.92, z]));
     parts.add(box([0.5, 0.35, 0.12], 0x2a2d33, [x + 0.4, 1.2, z + 0.7]));
     parts.add(box([0.09, 2.3, 0.09], 0x8a939c, [x, 1.15, z - 1]));
-    const board = sign(texts().signs.checkout, {
+    const board = sign(TEXTS.signs.checkout, {
       width: 1.6,
       height: 0.6,
       background: '#1f8f55',
@@ -315,9 +309,9 @@ export class StoreModel {
   }
 
   createPriceTag({ productId, x, z, facing: [dx, dz] }) {
-    const { brand } = texts().products[productId];
+    const { brand } = TEXTS.products[productId];
     const { price } = PRODUCT_BY_ID[productId];
-    const tag = sign(`${brand} ${formatMarkka(price)}`, {
+    const tag = sign(`${brand} ${price.toFixed(2)} mk`, {
       width: 2.3,
       height: 0.5,
       background: '#ffe03a',
@@ -335,7 +329,7 @@ export class StoreModel {
 
   addPosters() {
     const spacing = 11;
-    const { posters } = texts().signs;
+    const { posters } = TEXTS.signs;
     const count = Math.floor(this.floor.width / spacing);
     for (let index = 0; index < count; index += 1) {
       const text = posters[(index + this.floor.store.seed) % posters.length];
@@ -344,27 +338,6 @@ export class StoreModel {
       poster.position.set(x, this.floor.heightAt(x, TILE_SIZE) + 2.5, TILE_SIZE + 0.05);
       this.object.add(poster);
     }
-  }
-
-  addNeon() {
-    const { width, depth } = this.floor;
-    const inner = TILE_SIZE + 0.06;
-    const strips = this.theme.neon.map((color, index) => {
-      const isSide = index % 2 === 1;
-      const far = index >= 2;
-      const size = isSide ? [0.08, 0.12, depth - inner * 2] : [width - inner * 2, 0.12, 0.08];
-      const x = isSide ? (far ? width - inner : inner) : width / 2;
-      const z = isSide ? depth / 2 : far ? depth - inner : inner;
-      return box(size, glow(color, 2.5), [x, 1.9, z]);
-    });
-    this.object.add(group(...strips));
-    this.theme.neon.forEach((color, index) => {
-      const light = new THREE.PointLight(color, 160, 30, 1.6);
-      const x = width * (index % 2 === 0 ? 0.27 : 0.73);
-      const z = depth * (index < 2 ? 0.27 : 0.73);
-      light.position.set(x, 5, z);
-      this.object.add(light);
-    });
   }
 }
 

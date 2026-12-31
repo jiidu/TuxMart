@@ -4,7 +4,7 @@ import { glow, group, ring, turned } from './primitives.js';
 
 const NEEDED_COLOR = 0xffd52e;
 const CHECKOUT_COLOR = 0x3ecf7a;
-const CART_HINT_DELAY_SECONDS = 12;
+const CART_HINT_DELAY_SECONDS = 2;
 const CART_COLOR = 0x5cc8ff;
 
 /**
@@ -41,24 +41,24 @@ export class Guide {
   update(time) {
     const { racer, match } = this;
     const { rules } = match;
-    const isListDone = racer.list.length > 0 && rules.isListDone(racer);
+    const needsCheckout = rules.needsCheckout(racer);
     const pulse = 1 + Math.sin(time * 5) * 0.12;
     for (const { productId, object } of this.beams) {
-      object.visible = rules.needs(racer, productId);
+      object.visible = rules.isOnOffer(productId) && racer.finishTime === null;
       object.scale.set(pulse, 1, pulse);
     }
-    this.checkoutBeams.forEach((beam) => (beam.visible = isListDone && !racer.parkedCart));
-    this.updateArrow(isListDone, time);
+    this.checkoutBeams.forEach((beam) => (beam.visible = needsCheckout && !racer.parkedCart));
+    this.updateArrow(needsCheckout, time);
   }
 
-  updateArrow(isListDone, time) {
+  updateArrow(needsCheckout, time) {
     const { racer, match } = this;
     Object.values(this.arrows).forEach((arrow) => (arrow.visible = false));
     if (racer.finishTime !== null || racer.ride) return;
-    let kind = isListDone ? 'checkout' : 'needed';
+    let kind = needsCheckout ? 'checkout' : 'needed';
     let groups = match.rules.goalTiles(racer);
-    if (racer.parkedCart && (racer.carrying || isListDone)) {
-      // Losing the cart is part of the fun, so help only arrives after a while.
+    if (racer.parkedCart && (racer.carrying || needsCheckout)) {
+      // Gives the player a moment to remember where the cart was.
       this.searchStart ??= time;
       if (time - this.searchStart < CART_HINT_DELAY_SECONDS) return;
       kind = 'cart';

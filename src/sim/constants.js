@@ -2,11 +2,7 @@
 export const TILE_SIZE = 2.5;
 export const STEP_SECONDS = 1 / 60;
 
-export const LIST_LENGTH = 8;
 export const COUNTDOWN_SECONDS = 3;
-// Once somebody finishes, the others get this long before the store closes.
-export const CLOSING_SECONDS = 30;
-export const OFFERS_ROUND_SECONDS = 120;
 
 export const CART_RADIUS = 0.75;
 export const WALKER_RADIUS = 0.4;
@@ -27,7 +23,16 @@ export const THROW = {
 };
 export const FLOOR_ITEM_REACH = 1.3;
 
-export const OFFER = { startValue: 100, minValue: 20, valueLossPerSecond: 6, pauseSeconds: 1.8 };
+export const BARGAIN = {
+  rounds: 10,
+  firstPauseSeconds: 1,
+  // Time to see who got the product and to catch one's breath.
+  pauseSeconds: 4,
+  offerSeconds: 60,
+  // The longest walk in the mall takes about 20 seconds, so this punishes only dawdling.
+  checkoutSeconds: 40,
+  earlyCheckoutSeconds: 1.5,
+};
 
 export const SPRINT = { drainPerSecond: 0.45, refillPerSecond: 0.16, speedFactor: 1.35 };
 export const ESPRESSO = { seconds: 3, speedFactor: 1.5 };
@@ -50,8 +55,7 @@ export const CRASH = {
   pauseSeconds: 2.5,
 };
 export const ROBOT = { radius: 0.95, speed: 3.4, pushSpeed: 9 };
-export const CONVEYOR_SPEED = 3.2;
-export const SLIDE_SPEED = 8;
+export const ESCALATOR_SPEED = 3.2;
 // Speeds are in metres per second. `apex` is how high a catapult throws above the straight line.
 export const RIDES = {
   vacuum: { speed: 22 },
