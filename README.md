@@ -5,7 +5,7 @@ one or two players, played in the browser.
 
 ![Tux races three rivals through the mall, where a jungle meets Paris](docs/screenshot.webp)
 
-- A four-storey mall with escalators and fountains
+- A four-storey mall with escalators, fountains and a checkout hall
 - Eight departments, each a world of its own from a jungle to outer space, with signs to find them
 - Four power-ups: turbo espresso, soap slick, mega magnet and foghorn
 - Shortcuts through the air: central vacuum tubes, and trapdoors for those who find them

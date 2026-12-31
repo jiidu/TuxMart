@@ -10,7 +10,7 @@ import { TEXTS } from '../src/data/texts.js';
 import { BARGAIN } from '../src/sim/constants.js';
 import { Floor } from '../src/sim/floor.js';
 import { downhillNeighbour } from '../src/sim/navigation.js';
-import { directionFrom, SIGNED_ROUTES } from '../src/view/signage.js';
+import { arrowAngle, directionFrom, SIGNED_ROUTES } from '../src/view/signage.js';
 import { autoplay, createMatch } from './helpers.js';
 
 const floor = new Floor(MALL);
@@ -167,6 +167,34 @@ test('nothing blocks the way of those who drive straight ahead at the start', ()
   const clearTiles = 5;
   for (const { column, row } of floor.starts) {
     for (let step = 1; step <= clearTiles; step += 1) {
+      assert.equal(floor.tileAt(column, row - step), '.', `${column},${row - step}`);
+    }
+  }
+});
+
+test('the arrows of a signpost are right for whoever reads that side', () => {
+  const north = { x: 0, z: -1 };
+  const east = { x: 1, z: 0 };
+  // Somebody south of the sign reads its southern side while looking north.
+  const [southSide, eastSide, northSide] = [0, Math.PI / 2, Math.PI];
+  const quarter = Math.PI / 2;
+  const isClose = (angle, wanted) => assert.ok(Math.abs(Math.cos(angle - wanted) - 1) < 1e-9);
+  isClose(arrowAngle(north, southSide), 0);
+  isClose(arrowAngle(east, southSide), quarter);
+  isClose(arrowAngle(east, northSide), -quarter);
+  isClose(arrowAngle(north, northSide), Math.PI);
+  isClose(arrowAngle(north, eastSide), quarter);
+});
+
+test('there is room around the checkouts', () => {
+  const floor = new Floor(MALL);
+  const room = 3;
+  const lanes = floor.finishTiles.filter(
+    ({ column, row }) => floor.tileAt(column, row - 1) !== 'X',
+  );
+  assert.ok(lanes.length > 0);
+  for (const { column, row } of lanes) {
+    for (let step = 1; step <= room; step += 1) {
       assert.equal(floor.tileAt(column, row - step), '.', `${column},${row - step}`);
     }
   }

@@ -61,6 +61,8 @@ export const MALL = {
     { from: [12, 24], to: [27, 24], height: 7.4 },
   ],
   airship: { centre: [19.5, 20.5], radius: 11, height: 10.5 },
+  // The checkouts have a hall of their own, behind a gate with a large sign.
+  checkoutGate: { from: [14, 31], to: [25, 31] },
   // Which products are where; the landmark is a giant model above the shelves.
   departments: [
     { id: 'fruit', columns: [0, 19], rows: [0, 6], landmark: [11.5, 3.5] },
@@ -103,7 +105,15 @@ export const MALL = {
     '#.SSSS.Rv^R..SSSS......SSSS..Rv^R.SSSS.#',
     '#......Rv^R......12..34......Rv^R......#',
     '#......................................#',
-    '#..SSS....................CXCXCXCXC....#',
+    '#..SSS.................................#',
+    '#RRRRRRRRRRRRRR..........RRRRRRRRRRRRRR#',
+    '#......................................#',
+    '#......................................#',
+    '#......................................#',
+    '#............CXXCXXCXXCXXC.............#',
+    '#............CXXCXXCXXCXXC.............#',
+    '#......................................#',
+    '#......................................#',
     '########################################',
   ],
 };

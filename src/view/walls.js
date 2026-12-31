@@ -4,7 +4,7 @@ import { TEXTS } from '../data/texts.js';
 import { TILE_SIZE } from '../sim/constants.js';
 import { MURAL, MURALS } from './murals.js';
 import { canvasTexture, paint } from './primitives.js';
-import { cssColorOf } from './signage.js';
+import { CHECKOUT_COLOR, cssColorOf } from './signage.js';
 
 const STOREY_HEIGHT = 3;
 const PANEL_WIDTH = 5;
@@ -90,7 +90,7 @@ export class Walls {
         turn,
         width,
       });
-      if (isOuter) return this.createMural({ at, base, top, departmentId });
+      if (isOuter && departmentId) return this.createMural({ at, base, top, departmentId });
       const plasterFrom = hasFixtures ? base + STOREY_HEIGHT : base;
       const faces = [];
       if (plasterFrom < top) {
@@ -99,7 +99,7 @@ export class Walls {
       }
       if (!hasFixtures) return faces;
       faces.push(wallFace(this.fixtures, { ...at(0.04), bottom: base, height: STOREY_HEIGHT }));
-      if (departmentId) {
+      if (departmentId || isOuter) {
         const bottom = base + BAND.middle - BAND.height / 2;
         const size = { bottom, height: BAND.height };
         faces.push(wallFace(this.bandOf(departmentId), { ...at(0.07), ...size }));
@@ -152,10 +152,11 @@ export class Walls {
     return runs;
   }
 
+  /** The hall of the checkouts is the only place at the outer walls without a department. */
   bandOf(departmentId) {
     if (!this.bands.has(departmentId)) {
-      const { color } = DEPARTMENT_BY_ID[departmentId];
-      const name = TEXTS.departments[departmentId].toUpperCase();
+      const color = DEPARTMENT_BY_ID[departmentId]?.color ?? CHECKOUT_COLOR;
+      const name = TEXTS.departments[departmentId]?.toUpperCase() ?? TEXTS.signs.checkout;
       this.bands.set(
         departmentId,
         wallMaterial(

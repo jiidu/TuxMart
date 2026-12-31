@@ -20,7 +20,7 @@ export class Guide {
       beam.position.set(display.x, match.floor.heightAt(display.x, display.z), display.z);
       return { display, object: beam };
     });
-    this.checkoutBeams = match.floor.finishTiles.map(({ x, z }) => {
+    this.checkoutBeams = entrancesOf(match.floor).map(({ x, z }) => {
       const beam = createBeam(CHECKOUT_COLOR);
       beam.position.set(x, match.floor.heightAt(x, z), z);
       return beam;
@@ -41,6 +41,11 @@ export class Guide {
     }
     this.checkoutBeams.forEach((beam) => (beam.visible = needsCheckout && !racer.parkedCart));
   }
+}
+
+/** The first tile of every checkout lane. */
+function entrancesOf(floor) {
+  return floor.finishTiles.filter(({ column, row }) => floor.tileAt(column, row - 1) !== 'X');
 }
 
 function createBeam(color) {
