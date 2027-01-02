@@ -5,17 +5,7 @@ import { TILE_SIZE } from '../sim/constants.js';
 import { createRandom, pick } from '../sim/random.js';
 import { Centrepiece, DEPARTMENT_THEMES, findCentrepieceBlock } from './departmentThemes.js';
 import { FountainModel } from './fountainModel.js';
-import {
-  ball,
-  box,
-  canvasTexture,
-  cylinder,
-  glow,
-  group,
-  merged,
-  paint,
-  sign,
-} from './primitives.js';
+import { ball, box, canvasTexture, glow, group, merged, sign } from './primitives.js';
 import { EscalatorModel } from './escalatorModel.js';
 import { Airship, createAdverts, createBunting } from './mallDecor.js';
 import { createProduct } from './productModels.js';
