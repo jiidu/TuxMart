@@ -90,8 +90,8 @@ npm run test:e2e  # browser tests, needs `npx playwright install chromium` once
 ## Contributing
 
 Bug reports and ideas are welcome as [issues](https://github.com/jiidu/TuxMart/issues). For a code
-change, open a pull request to the `dev` branch, and run `npm run format`, `npm test` and
-`npm run build` first. Contributions are published under the same license as the game.
+change, open a pull request to the `dev` branch, and run `npm run format`,
+`npm run lint`, `npm test` and `npm run build` first. Contributions are published under the same license as the game.
 
 ## Credits
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ball, box, cylinder, glow, group, merged, paint, ring, turned } from './primitives.js';
+import { ball, box, cylinder, glow, group, merged, paint, turned } from './primitives.js';
 import { createCharacter } from './characters/index.js';
 import { CartEffects } from './powerupEffects.js';
 import { createProduct } from './productModels.js';
